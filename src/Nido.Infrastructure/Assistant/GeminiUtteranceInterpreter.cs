@@ -25,7 +25,7 @@ internal sealed class GeminiUtteranceInterpreter(
         ArgumentException.ThrowIfNullOrWhiteSpace(utterance);
         ArgumentNullException.ThrowIfNull(context);
 
-        var apiKey = await keyStore.GetAsync(cancellationToken);
+        var apiKey = (await keyStore.GetAsync(cancellationToken))?.Value;
         if (string.IsNullOrWhiteSpace(apiKey))
         {
             return InterpretationResult.NotConfigured;

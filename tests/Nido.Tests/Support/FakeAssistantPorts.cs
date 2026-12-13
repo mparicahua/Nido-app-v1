@@ -17,12 +17,18 @@ internal sealed class FakeInterpreter : IUtteranceInterpreter
     }
 }
 
-/// <summary>Almacén de clave en memoria.</summary>
+/// <summary>Almacén de clave en memoria: <see cref="Key"/> es la del usuario y gana a <see cref="BuildDefault"/>.</summary>
 internal sealed class InMemoryApiKeyStore : IApiKeyStore
 {
     public string? Key { get; set; }
 
-    public Task<string?> GetAsync(CancellationToken cancellationToken = default) => Task.FromResult(Key);
+    public string? BuildDefault { get; set; }
+
+    public Task<ApiKey?> GetAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult(
+            Key is not null ? new ApiKey(Key, ApiKeySource.User)
+            : BuildDefault is not null ? new ApiKey(BuildDefault, ApiKeySource.BuildDefault)
+            : null);
 
     public Task SaveAsync(string apiKey, CancellationToken cancellationToken = default)
     {

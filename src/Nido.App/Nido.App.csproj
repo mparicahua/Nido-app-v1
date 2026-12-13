@@ -19,6 +19,17 @@
     <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">24.0</SupportedOSPlatformVersion>
   </PropertyGroup>
 
+  <!-- Clave de Gemini por defecto, opcional: se toma de la variable de entorno NIDO_GEMINI_API_KEY
+       (en CI, del secreto GEMINI_API_KEY) y se incrusta como metadato del ensamblado. Nunca se
+       escribe en el repositorio. Sin la variable, la app compila igual y el usuario pega su clave
+       en Ajustes, que además tiene prioridad. -->
+  <PropertyGroup>
+    <NidoGeminiApiKey Condition="'$(NidoGeminiApiKey)' == ''">$(NIDO_GEMINI_API_KEY)</NidoGeminiApiKey>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(NidoGeminiApiKey)' != ''">
+    <AssemblyMetadata Include="Nido.GeminiApiKey" Value="$(NidoGeminiApiKey)" />
+  </ItemGroup>
+
   <ItemGroup>
     <MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#14110F" />
     <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#14110F" BaseSize="128,128" />

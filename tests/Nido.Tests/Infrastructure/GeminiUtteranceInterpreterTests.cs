@@ -84,6 +84,18 @@ public class GeminiUtteranceInterpreterTests
     }
 
     [Fact]
+    public async Task UsesTheBuildDefaultKeyWhenTheUserHasNone()
+    {
+        _keys.Key = null;
+        _keys.BuildDefault = "AIzaSyBuildDefaultKeyFromCi000000XyZ1";
+        var handler = StubHttpHandler.Returning(HttpStatusCode.OK, GeminiResponse("""{"intent":"unknown","tasks":[]}"""));
+
+        await Create(handler).InterpretAsync("hola", Context);
+
+        Assert.Equal(_keys.BuildDefault, Assert.Single(handler.LastRequest!.Headers.GetValues("x-goog-api-key")));
+    }
+
+    [Fact]
     public async Task WithoutKey_DoesNotCallTheApi()
     {
         _keys.Key = null;

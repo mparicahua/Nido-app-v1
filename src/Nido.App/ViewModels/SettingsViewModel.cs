@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
+using Nido.Core.Abstractions;
 using Nido.Core.Entities;
 using Nido.Core.UseCases.Settings;
 
@@ -16,8 +17,12 @@ public sealed partial class SettingsViewModel(
     public static readonly Uri ApiKeyPage = new("https://aistudio.google.com/apikey");
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(RemoveKeyCommand))]
     public partial bool IsConfigured { get; set; }
+
+    /// <summary>Solo la clave del usuario se borra; la de compilación queda como respaldo.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RemoveKeyCommand))]
+    public partial bool HasUserKey { get; set; }
 
     [ObservableProperty]
     public partial string StatusText { get; set; } = string.Empty;
@@ -68,7 +73,7 @@ public sealed partial class SettingsViewModel(
         }
     }
 
-    [RelayCommand(CanExecute = nameof(IsConfigured))]
+    [RelayCommand(CanExecute = nameof(HasUserKey))]
     private async Task RemoveKeyAsync()
     {
         Show(await manageApiKey.RemoveAsync());
@@ -92,8 +97,12 @@ public sealed partial class SettingsViewModel(
     private void Show(ApiKeyStatus status)
     {
         IsConfigured = status.IsConfigured;
-        StatusText = status.IsConfigured
-            ? $"Gemini activo · clave {status.Hint}"
-            : "Sin clave: Nido entiende frases con reglas locales.";
+        HasUserKey = status.IsUserKey;
+        StatusText = status.Source switch
+        {
+            ApiKeySource.User => $"Gemini activo · tu clave {status.Hint}",
+            ApiKeySource.BuildDefault => $"Gemini activo · clave incluida en la app {status.Hint}. Pega otra para reemplazarla.",
+            _ => "Sin clave: Nido entiende frases con reglas locales.",
+        };
     }
 }

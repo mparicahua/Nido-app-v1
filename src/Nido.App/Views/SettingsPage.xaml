@@ -75,16 +75,16 @@
                     Text="Obtener una clave" />
                 <Button
                     Command="{Binding RemoveKeyCommand}"
-                    IsVisible="{Binding IsConfigured}"
+                    IsVisible="{Binding HasUserKey}"
                     Style="{StaticResource GhostButton}"
-                    Text="Borrar clave" />
+                    Text="Borrar mi clave" />
             </HorizontalStackLayout>
 
             <!-- Privacidad -->
             <Border Style="{StaticResource Card}">
                 <VerticalStackLayout Spacing="8">
                     <Label Style="{StaticResource SectionHeader}" Text="Privacidad" />
-                    <Label Style="{StaticResource Caption}" Text="• La clave se guarda cifrada en este teléfono (Android Keystore). No está en el código ni en el APK, y no se incluye en respaldos." />
+                    <Label Style="{StaticResource Caption}" Text="• La clave que pegas se guarda cifrada en este teléfono (Android Keystore), no se incluye en respaldos y tiene prioridad sobre la que trae la app. Al borrarla se vuelve a usar la de la app, si hay." />
                     <Label Style="{StaticResource Caption}" Text="• Con Gemini activo, cada frase que dices o escribes a Nido se envía a Google para interpretarla, junto con los nombres de tus listas y la fecha de hoy. Tus tareas e historial no salen del teléfono." />
                     <Label Style="{StaticResource Caption}" Text="• Si Gemini no responde (sin conexión o sin cuota), Nido usa las reglas locales." />
                 </VerticalStackLayout>

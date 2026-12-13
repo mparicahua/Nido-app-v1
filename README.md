@@ -22,8 +22,9 @@ Nido recuerda lo que haces para poder responder preguntas como *"¿ya compré ac
 - **Gemini** interpreta lo que dices (JSON estructurado: intención, tareas, consulta) y Nido
   muestra "Entendí N tareas" para confirmar antes de guardar. "Ya compré aceite" registra lo hecho
   hoy. Sin clave, Nido sigue funcionando con reglas locales.
-- **Ajustes**: pegas tu clave de Gemini una vez y se guarda cifrada en el teléfono
-  (`SecureStorage`). No hay claves en el repo, el CI ni el APK.
+- **Ajustes**: la app puede traer una clave de Gemini incluida al compilar (secreto de CI) y puedes
+  reemplazarla pegando la tuya, que se guarda cifrada en el teléfono (`SecureStorage`). No hay
+  claves en el repo.
 
 Aún sin sincronización: ver la [hoja de ruta](docs/arquitectura.md#9-hoja-de-ruta).
 
@@ -53,8 +54,12 @@ También puedes descargar el APK generado por CI desde la pestaña **Actions** (
 
 ### Activar Gemini (opcional)
 
-1. Crea una clave de API gratuita en [Google AI Studio](https://aistudio.google.com/apikey).
-2. En la app, toca el engranaje de **Hablar** o **Asistente** y pégala en **Ajustes**.
+- **En el APK del CI:** crea el secreto de repositorio `GEMINI_API_KEY` (Settings → Secrets and
+  variables → Actions). El CI lo incrusta como clave por defecto. Sin el secreto, compila igual.
+- **En local:** `export NIDO_GEMINI_API_KEY=…` antes de compilar.
+- **En la app:** toca el engranaje de **Hablar** o **Asistente** y pega tu clave en **Ajustes**
+  (se crea en [Google AI Studio](https://aistudio.google.com/apikey)). Queda cifrada en el
+  teléfono y tiene prioridad sobre la de compilación.
 
-La clave queda cifrada en el teléfono. Sin ella, Nido entiende las frases frecuentes con reglas
-locales.
+Sin ninguna clave, Nido entiende las frases frecuentes con reglas locales. Una clave incrustada en
+el APK se puede extraer: restríngela a la API de Gemini en Google Cloud y no publiques el APK.

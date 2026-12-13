@@ -295,9 +295,17 @@ La coincidencia busca tareas **pendientes** cuyo título normalizado contiene el
 
 ### La clave de Gemini
 
-- **No está en el repo, ni en el CI, ni en el APK.** El usuario la pega una vez en **Ajustes** y
-  `SecureApiKeyStore` la guarda con `SecureStorage` (cifrada con una clave del Android Keystore;
-  la app tiene `allowBackup=false`, así que tampoco va a respaldos).
+- **Nunca está en el repositorio.** Hay dos orígenes, y el del usuario gana:
+  1. **Compilación (por defecto, opcional):** el CI pasa el secreto de GitHub `GEMINI_API_KEY`
+     como variable de entorno `NIDO_GEMINI_API_KEY`, y `Nido.App.csproj` la incrusta como
+     `AssemblyMetadata` (`BuildDefaults.GeminiApiKey`). Sin el secreto, la app compila igual y
+     usa reglas locales. Compilando en local, se puede exportar la misma variable.
+  2. **Usuario:** la pega en **Ajustes** y `SecureApiKeyStore` la guarda con `SecureStorage`
+     (cifrada con una clave del Android Keystore; la app tiene `allowBackup=false`, así que no va
+     a respaldos). "Borrar mi clave" vuelve a la de compilación.
+- Ojo: una clave incrustada en el APK **se puede extraer** de él. Conviene restringirla en Google
+  Cloud (solo la API de Gemini y, si se quiere, solo esta app Android) y no compartir el APK
+  públicamente; la clave del usuario en `SecureStorage` no tiene ese problema.
 - Viaja solo en la cabecera `x-goog-api-key` hacia `generativelanguage.googleapis.com`, nunca en la
   URL ni en los registros.
 - Si Gemini la rechaza (401/403 o `API_KEY_INVALID`), la respuesta usa las reglas y avisa:
@@ -480,7 +488,7 @@ dispositivos hayan sincronizado después de esa fecha.
 | Gemini como **intérprete** (`IUtteranceInterpreter`), no como asistente | El modelo solo traduce la frase a JSON; qué se guarda y cómo se responde sigue en Core, con pruebas y con las mismas reglas con o sin IA. |
 | Respaldo por reglas | Sin clave, sin red o sin cuota, Nido sigue entendiendo lo básico. |
 | Confirmar antes de guardar | La voz y el modelo se equivocan; nada se escribe sin que el usuario lo vea ("Entendí 3 tareas"). |
-| Clave en `SecureStorage`, pegada por el usuario | Ningún secreto en el repo, el CI ni el APK. |
+| Clave por defecto desde un secreto de CI, reemplazable en Ajustes (`SecureStorage`) | Funciona al instalar sin pegar nada y ningún secreto vive en el repo; quien quiera usa su propia clave. |
 | `OrbRenderer` sin dependencias de MAUI | El dibujo se puede probar y capturar fuera de la app. |
 | Flujo de voz en Core, reconocimiento y síntesis como puertos | La lógica del turno se prueba sin dispositivo; la plataforma solo aporta E/S. |
 | `SpeechRecognizer` nativo en vez de un paquete | Resultados parciales y nivel de voz real para el orbe, sin dependencias extra. |
@@ -491,6 +499,6 @@ dispositivos hayan sincronizado después de esa fecha.
 | Fase | Alcance |
 |---|---|
 | **0** ✅ | Arquitectura, modelo de datos, pantallas con datos de demo, orbe, CI. |
-| **1** (esta) | Voz real: reconocimiento (Android SpeechRecognizer) y síntesis (TTS); permiso de micrófono. Gemini interpreta lo que dices (JSON estructurado) con respaldo por reglas; confirmación "Entendí N tareas"; registrar lo hecho ("ya compré aceite"); Ajustes con la clave en `SecureStorage`. |
+| **1** (esta) | Voz real: reconocimiento (Android SpeechRecognizer) y síntesis (TTS); permiso de micrófono. Gemini interpreta lo que dices (JSON estructurado) con respaldo por reglas; confirmación "Entendí N tareas"; registrar lo hecho ("ya compré aceite"); Ajustes para reemplazar la clave (por defecto desde el secreto de CI) con `SecureStorage`. |
 | 2 | Sincronización con Supabase (este plan), autenticación y RLS. |
 | 3 | Recordatorios y notificaciones locales; widgets. |

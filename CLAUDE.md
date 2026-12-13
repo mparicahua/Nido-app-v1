@@ -118,8 +118,10 @@ documentación, mensajes de excepción y nombres de pruebas descriptivos en **es
 
 ## Lo que NO se hace (todavía)
 
-- **Sin claves ni secretos en el código, el repo, el CI ni el APK** (Supabase, Gemini, keystores).
-  La clave de Gemini la pega el usuario en Ajustes y vive en `SecureStorage` (`IApiKeyStore`).
+- **Sin claves ni secretos en el código ni en el repo** (Supabase, Gemini, keystores). La clave de
+  Gemini por defecto llega al compilar desde la variable `NIDO_GEMINI_API_KEY` (en CI, el secreto
+  `GEMINI_API_KEY`) como `AssemblyMetadata`; la del usuario (Ajustes, `SecureStorage`) tiene
+  prioridad. Sin la variable, todo compila y funciona con reglas locales.
 - Sin sincronización todavía: el plan está en `docs/arquitectura.md` §7; respeta `is_dirty`,
   `updated_at` y el borrado lógico para no romperlo.
 - Permisos del manifiesto: `RECORD_AUDIO` (voz) e `INTERNET` (solo para Gemini). No agregues

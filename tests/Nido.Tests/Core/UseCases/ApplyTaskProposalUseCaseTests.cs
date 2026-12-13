@@ -108,7 +108,7 @@ public class ManageApiKeyUseCaseTests
 
     [Fact]
     public async Task WithoutKey_IsNotConfigured() =>
-        Assert.Equal(new ApiKeyStatus(false, null), await _manage.GetStatusAsync());
+        Assert.Equal(ApiKeyStatus.None, await _manage.GetStatusAsync());
 
     [Fact]
     public async Task SavesTrimmedKey_AndShowsOnlyItsEnd()
@@ -116,7 +116,8 @@ public class ManageApiKeyUseCaseTests
         var status = await _manage.SaveAsync("  AIzaSyFakeKeyForTests1234567890abQ9  ");
 
         Assert.Equal("AIzaSyFakeKeyForTests1234567890abQ9", _store.Key);
-        Assert.True(status.IsConfigured);
+        Assert.Equal(ApiKeySource.User, status.Source);
+        Assert.True(status.IsUserKey);
         Assert.Equal("••••abQ9", status.Hint);
     }
 
@@ -139,5 +140,29 @@ public class ManageApiKeyUseCaseTests
 
         Assert.False(status.IsConfigured);
         Assert.Null(_store.Key);
+    }
+
+    [Fact]
+    public async Task BuildDefaultKey_IsUsedButCannotBeRemoved()
+    {
+        _store.BuildDefault = "AIzaSyBuildDefaultKeyFromCi000000XyZ1";
+
+        var status = await _manage.GetStatusAsync();
+
+        Assert.Equal(new ApiKeyStatus(ApiKeySource.BuildDefault, "••••XyZ1"), status);
+        Assert.True(status.IsConfigured);
+        Assert.False(status.IsUserKey);
+    }
+
+    [Fact]
+    public async Task UserKey_WinsOverBuildDefault_AndRemovingItGoesBack()
+    {
+        _store.BuildDefault = "AIzaSyBuildDefaultKeyFromCi000000XyZ1";
+
+        var saved = await _manage.SaveAsync("AIzaSyFakeKeyForTests1234567890abQ9");
+        var removed = await _manage.RemoveAsync();
+
+        Assert.Equal(new ApiKeyStatus(ApiKeySource.User, "••••abQ9"), saved);
+        Assert.Equal(new ApiKeyStatus(ApiKeySource.BuildDefault, "••••XyZ1"), removed);
     }
 }
