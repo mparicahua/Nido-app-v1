@@ -8,7 +8,7 @@ Nido recuerda lo que haces para poder responder preguntas como *"¿ya compré ac
 
 ![Estados del orbe de voz](docs/img/orbe-estados.png)
 
-## Estado: fase 0
+## Estado: fase 1 (voz real)
 
 - Solución con Clean Architecture: `Core` (dominio y casos de uso), `Infrastructure` (SQLite),
   `App` (MAUI + MVVM) y `Tests` (xUnit).
@@ -17,8 +17,10 @@ Nido recuerda lo que haces para poder responder preguntas como *"¿ya compré ac
 - Pantallas **Hoy**, **Hablar con Nido**, **Listas** y **Asistente** con datos de ejemplo, barra
   inferior y orbe animado con SkiaSharp.
 - CI con GitHub Actions: pruebas + compilación del APK en cada push y pull request.
+- **Voz real**: reconocimiento nativo de Android con texto parcial y orbe animado por el nivel de
+  tu voz; Nido responde en voz alta en español.
 
-Aún sin voz real, sin IA y sin sincronización: ver la [hoja de ruta](docs/arquitectura.md#7-hoja-de-ruta).
+Aún sin IA y sin sincronización: ver la [hoja de ruta](docs/arquitectura.md#8-hoja-de-ruta).
 
 ## Arquitectura
 
