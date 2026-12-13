@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="Nido.App.Views.ListsPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:vm="clr-namespace:Nido.App.ViewModels"
+    Title="Listas"
+    x:DataType="vm:ListsViewModel">
+
+    <RefreshView Command="{Binding LoadCommand}" IsRefreshing="{Binding IsRefreshing}">
+        <CollectionView
+            Margin="12,0"
+            ItemsSource="{Binding Lists}"
+            SelectionMode="None">
+
+            <CollectionView.ItemsLayout>
+                <GridItemsLayout
+                    HorizontalItemSpacing="0"
+                    Orientation="Vertical"
+                    Span="2"
+                    VerticalItemSpacing="0" />
+            </CollectionView.ItemsLayout>
+
+            <CollectionView.Header>
+                <Grid
+                    Padding="12,36,12,16"
+                    ColumnDefinitions="*,Auto"
+                    RowDefinitions="Auto,Auto">
+                    <Label Style="{StaticResource ScreenTitle}" Text="Listas" />
+                    <Label
+                        Grid.Row="1"
+                        Style="{StaticResource Caption}"
+                        Text="{Binding SummaryText}" />
+                    <Button
+                        Grid.RowSpan="2"
+                        Grid.Column="1"
+                        Command="{Binding CreateListCommand}"
+                        Style="{StaticResource GhostButton}"
+                        Text="＋ Nueva"
+                        VerticalOptions="Center" />
+                </Grid>
+            </CollectionView.Header>
+
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="vm:ListCardViewModel">
+                    <Border
+                        Margin="6"
+                        Padding="16"
+                        Style="{StaticResource Card}">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding OpenListCommand, Source={RelativeSource AncestorType={x:Type vm:ListsViewModel}}, x:DataType=vm:ListsViewModel}" CommandParameter="{Binding .}" />
+                        </Border.GestureRecognizers>
+                        <VerticalStackLayout Spacing="6">
+                            <Border
+                                BackgroundColor="{StaticResource SurfaceRaised}"
+                                HeightRequest="48"
+                                HorizontalOptions="Start"
+                                StrokeShape="RoundRectangle 14"
+                                WidthRequest="48">
+                                <Label
+                                    FontSize="24"
+                                    HorizontalOptions="Center"
+                                    Text="{Binding Icon}"
+                                    VerticalOptions="Center" />
+                            </Border>
+                            <Label
+                                Margin="0,8,0,0"
+                                FontFamily="OpenSansSemibold"
+                                FontSize="17"
+                                Text="{Binding Name}" />
+                            <Label Style="{StaticResource Caption}" Text="{Binding CountText}" />
+                            <ProgressBar
+                                Margin="0,6,0,0"
+                                HeightRequest="6"
+                                Progress="{Binding Progress}"
+                                ProgressColor="{Binding Accent}" />
+                        </VerticalStackLayout>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+    </RefreshView>
+</ContentPage>

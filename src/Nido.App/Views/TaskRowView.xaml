@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Fila de tarea: círculo de check con el color de la lista, título y metadatos. Tocar alterna el estado. -->
+<ContentView
+    x:Class="Nido.App.Views.TaskRowView"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:vm="clr-namespace:Nido.App.ViewModels"
+    x:DataType="vm:TaskItemViewModel">
+
+    <Border
+        Margin="16,4"
+        Padding="14,12"
+        Style="{StaticResource Card}">
+        <Border.GestureRecognizers>
+            <TapGestureRecognizer Command="{Binding ToggleCommand}" />
+        </Border.GestureRecognizers>
+
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+            <Border
+                BackgroundColor="{Binding CheckFill}"
+                HeightRequest="26"
+                SemanticProperties.Description="Marcar como hecha"
+                Stroke="{Binding Accent}"
+                StrokeShape="Ellipse"
+                StrokeThickness="2"
+                VerticalOptions="Center"
+                WidthRequest="26">
+                <Label
+                    FontFamily="OpenSansSemibold"
+                    FontSize="14"
+                    HorizontalOptions="Center"
+                    IsVisible="{Binding IsDone}"
+                    Text="✓"
+                    TextColor="{StaticResource TextOnAccent}"
+                    VerticalOptions="Center" />
+            </Border>
+
+            <VerticalStackLayout
+                Grid.Column="1"
+                Spacing="2"
+                VerticalOptions="Center">
+                <Label Style="{StaticResource Body}" Text="{Binding Title}">
+                    <Label.Triggers>
+                        <DataTrigger
+                            Binding="{Binding IsDone}"
+                            TargetType="Label"
+                            Value="True">
+                            <Setter Property="TextDecorations" Value="Strikethrough" />
+                            <Setter Property="TextColor" Value="{StaticResource TextMuted}" />
+                        </DataTrigger>
+                    </Label.Triggers>
+                </Label>
+                <Label
+                    IsVisible="{Binding HasMeta}"
+                    Style="{StaticResource Caption}"
+                    Text="{Binding Meta}" />
+            </VerticalStackLayout>
+        </Grid>
+    </Border>
+</ContentView>

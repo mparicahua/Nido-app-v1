@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="Nido.App.Views.ListDetailPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:views="clr-namespace:Nido.App.Views"
+    xmlns:vm="clr-namespace:Nido.App.ViewModels"
+    Title="{Binding Title}"
+    x:DataType="vm:ListDetailViewModel"
+    Shell.NavBarIsVisible="True"
+    Shell.TabBarIsVisible="False">
+
+    <Grid RowDefinitions="Auto,Auto,*">
+        <HorizontalStackLayout Padding="24,16,24,8" Spacing="14">
+            <Label FontSize="36" Text="{Binding Icon}" VerticalOptions="Center" />
+            <VerticalStackLayout VerticalOptions="Center">
+                <Label Style="{StaticResource ScreenTitle}" Text="{Binding Title}" />
+                <Label Style="{StaticResource Caption}" Text="{Binding CountText}" />
+            </VerticalStackLayout>
+        </HorizontalStackLayout>
+
+        <!-- Agregar elemento -->
+        <Border
+            Grid.Row="1"
+            Margin="16,8"
+            Padding="16,4,6,4"
+            Style="{StaticResource Card}">
+            <Grid ColumnDefinitions="*,Auto">
+                <Entry
+                    Placeholder="Añadir a la lista…"
+                    ReturnCommand="{Binding AddItemCommand}"
+                    ReturnType="Done"
+                    Text="{Binding NewItemText}" />
+                <Button
+                    Grid.Column="1"
+                    Command="{Binding AddItemCommand}"
+                    CornerRadius="20"
+                    HeightRequest="40"
+                    ImageSource="icon_send.png"
+                    SemanticProperties.Description="Agregar"
+                    WidthRequest="40" />
+            </Grid>
+        </Border>
+
+        <CollectionView
+            Grid.Row="2"
+            ItemsSource="{Binding Items}"
+            SelectionMode="None">
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="vm:TaskItemViewModel">
+                    <views:TaskRowView />
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+            <CollectionView.EmptyView>
+                <Label
+                    Margin="24"
+                    HorizontalTextAlignment="Center"
+                    Style="{StaticResource Caption}"
+                    Text="Esta lista está vacía." />
+            </CollectionView.EmptyView>
+        </CollectionView>
+    </Grid>
+</ContentPage>

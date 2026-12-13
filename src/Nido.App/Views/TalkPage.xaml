@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="Nido.App.Views.TalkPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:controls="clr-namespace:Nido.App.Controls"
+    xmlns:vm="clr-namespace:Nido.App.ViewModels"
+    Title="Hablar"
+    x:DataType="vm:TalkViewModel">
+
+    <Grid Padding="24,36,24,16" RowDefinitions="Auto,*,Auto,Auto,Auto">
+
+        <VerticalStackLayout Spacing="4">
+            <Label Style="{StaticResource Eyebrow}" Text="Hablar con" />
+            <Label Style="{StaticResource ScreenTitle}" Text="Nido" />
+        </VerticalStackLayout>
+
+        <!-- Orbe -->
+        <Grid Grid.Row="1" RowDefinitions="*,Auto">
+            <controls:OrbView
+                HeightRequest="320"
+                HorizontalOptions="Center"
+                Level="{Binding Level}"
+                SemanticProperties.Description="Orbe de voz de Nido. Tócalo para hablar."
+                State="{Binding OrbState}"
+                VerticalOptions="Center"
+                WidthRequest="320">
+                <controls:OrbView.GestureRecognizers>
+                    <TapGestureRecognizer Command="{Binding ToggleListeningCommand}" />
+                </controls:OrbView.GestureRecognizers>
+            </controls:OrbView>
+            <Label
+                Grid.Row="1"
+                HorizontalTextAlignment="Center"
+                Style="{StaticResource Caption}"
+                Text="{Binding StatusText}" />
+        </Grid>
+
+        <!-- Transcripción -->
+        <Border
+            Grid.Row="2"
+            Margin="0,16,0,0"
+            Padding="16,12"
+            HeightRequest="170"
+            Style="{StaticResource Card}">
+            <CollectionView ItemsSource="{Binding Transcript}" ItemsUpdatingScrollMode="KeepLastItemInView">
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="vm:TranscriptLine">
+                        <Grid Padding="0,4" ColumnDefinitions="56,*">
+                            <Label
+                                FontFamily="OpenSansSemibold"
+                                FontSize="13"
+                                Text="{Binding Speaker}"
+                                TextColor="{StaticResource Amber}">
+                                <Label.Triggers>
+                                    <DataTrigger
+                                        Binding="{Binding IsUser}"
+                                        TargetType="Label"
+                                        Value="True">
+                                        <Setter Property="TextColor" Value="{StaticResource Teal}" />
+                                    </DataTrigger>
+                                </Label.Triggers>
+                            </Label>
+                            <Label
+                                Grid.Column="1"
+                                FontSize="14"
+                                Text="{Binding Text}" />
+                        </Grid>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+        </Border>
+
+        <!-- Sugerencias -->
+        <ScrollView
+            Grid.Row="3"
+            Margin="0,12,0,0"
+            HorizontalScrollBarVisibility="Never"
+            Orientation="Horizontal">
+            <HorizontalStackLayout BindableLayout.ItemsSource="{Binding Suggestions}" Spacing="8">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                        <Border Style="{StaticResource Chip}">
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding AskSuggestionCommand, Source={RelativeSource AncestorType={x:Type vm:TalkViewModel}}, x:DataType=vm:TalkViewModel}" CommandParameter="{Binding .}" />
+                            </Border.GestureRecognizers>
+                            <Label FontSize="13" Text="{Binding .}" />
+                        </Border>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </HorizontalStackLayout>
+        </ScrollView>
+
+        <!-- Micrófono -->
+        <Button
+            Grid.Row="4"
+            Margin="0,16,0,0"
+            Command="{Binding ToggleListeningCommand}"
+            CornerRadius="32"
+            HeightRequest="64"
+            HorizontalOptions="Center"
+            ImageSource="icon_mic.png"
+            SemanticProperties.Description="Hablar"
+            WidthRequest="64" />
+    </Grid>
+</ContentPage>

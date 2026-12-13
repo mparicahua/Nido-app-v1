@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="Nido.App.Views.AssistantPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:views="clr-namespace:Nido.App.Views"
+    xmlns:vm="clr-namespace:Nido.App.ViewModels"
+    Title="Asistente"
+    x:DataType="vm:AssistantViewModel">
+
+    <ContentPage.Resources>
+        <DataTemplate x:Key="NidoBubble" x:DataType="vm:ChatMessage">
+            <Grid Padding="16,4,64,4">
+                <Border
+                    Padding="14,10"
+                    BackgroundColor="{StaticResource Surface}"
+                    HorizontalOptions="Start"
+                    StrokeShape="RoundRectangle 4,18,18,18">
+                    <VerticalStackLayout Spacing="4">
+                        <Label FontSize="15" Text="{Binding Text}" />
+                        <Label
+                            FontSize="11"
+                            Text="{Binding Time}"
+                            TextColor="{StaticResource TextMuted}" />
+                    </VerticalStackLayout>
+                </Border>
+            </Grid>
+        </DataTemplate>
+
+        <DataTemplate x:Key="UserBubble" x:DataType="vm:ChatMessage">
+            <Grid Padding="64,4,16,4">
+                <Border
+                    Padding="14,10"
+                    Background="{StaticResource AccentGradient}"
+                    HorizontalOptions="End"
+                    StrokeShape="RoundRectangle 18,4,18,18">
+                    <VerticalStackLayout Spacing="4">
+                        <Label
+                            FontSize="15"
+                            Text="{Binding Text}"
+                            TextColor="{StaticResource TextOnAccent}" />
+                        <Label
+                            FontSize="11"
+                            HorizontalOptions="End"
+                            Opacity="0.7"
+                            Text="{Binding Time}"
+                            TextColor="{StaticResource TextOnAccent}" />
+                    </VerticalStackLayout>
+                </Border>
+            </Grid>
+        </DataTemplate>
+
+        <views:ChatTemplateSelector
+            x:Key="ChatSelector"
+            NidoTemplate="{StaticResource NidoBubble}"
+            UserTemplate="{StaticResource UserBubble}" />
+    </ContentPage.Resources>
+
+    <Grid RowDefinitions="Auto,*,Auto,Auto,Auto">
+        <VerticalStackLayout Padding="24,36,24,12" Spacing="4">
+            <Label Style="{StaticResource Eyebrow}" Text="Memoria" />
+            <Label Style="{StaticResource ScreenTitle}" Text="Asistente" />
+        </VerticalStackLayout>
+
+        <CollectionView
+            Grid.Row="1"
+            ItemTemplate="{StaticResource ChatSelector}"
+            ItemsSource="{Binding Messages}"
+            ItemsUpdatingScrollMode="KeepLastItemInView"
+            SelectionMode="None" />
+
+        <Label
+            Grid.Row="2"
+            Margin="24,0,24,4"
+            IsVisible="{Binding IsThinking}"
+            Style="{StaticResource Caption}"
+            Text="Nido está pensando…" />
+
+        <!-- Sugerencias -->
+        <ScrollView
+            Grid.Row="3"
+            Padding="16,4"
+            HorizontalScrollBarVisibility="Never"
+            Orientation="Horizontal">
+            <HorizontalStackLayout BindableLayout.ItemsSource="{Binding Suggestions}" Spacing="8">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                        <Border Style="{StaticResource Chip}">
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding UseSuggestionCommand, Source={RelativeSource AncestorType={x:Type vm:AssistantViewModel}}, x:DataType=vm:AssistantViewModel}" CommandParameter="{Binding .}" />
+                            </Border.GestureRecognizers>
+                            <Label FontSize="13" Text="{Binding .}" />
+                        </Border>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </HorizontalStackLayout>
+        </ScrollView>
+
+        <!-- Entrada de texto -->
+        <Border
+            Grid.Row="4"
+            Margin="16,8,16,16"
+            Padding="16,4,6,4"
+            StrokeShape="RoundRectangle 26"
+            Style="{StaticResource Card}">
+            <Grid ColumnDefinitions="*,Auto">
+                <Entry
+                    Placeholder="Pregúntale algo a Nido…"
+                    ReturnCommand="{Binding SendCommand}"
+                    ReturnType="Send"
+                    Text="{Binding Draft}" />
+                <Button
+                    Grid.Column="1"
+                    Command="{Binding SendCommand}"
+                    CornerRadius="22"
+                    HeightRequest="44"
+                    ImageSource="icon_send.png"
+                    SemanticProperties.Description="Enviar"
+                    WidthRequest="44" />
+            </Grid>
+        </Border>
+    </Grid>
+</ContentPage>

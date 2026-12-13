@@ -1,0 +1,85 @@
+using Microsoft.Extensions.Logging;
+using Nido.App.Services;
+using Nido.App.ViewModels;
+using Nido.App.Views;
+using Nido.Core.Abstractions;
+using Nido.Core.UseCases.Assistant;
+using Nido.Core.UseCases.History;
+using Nido.Core.UseCases.Lists;
+using Nido.Core.UseCases.Memories;
+using Nido.Core.UseCases.Tasks;
+using Nido.Infrastructure;
+using Nido.Infrastructure.Persistence;
+using SkiaSharp.Views.Maui.Controls.Hosting;
+
+namespace Nido.App;
+
+public static class MauiProgram
+{
+    public static MauiApp CreateMauiApp()
+    {
+        var builder = MauiApp.CreateBuilder();
+        builder
+            .UseMauiApp<App>()
+            .UseSkiaSharp()
+            .ConfigureFonts(fonts =>
+            {
+                fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");
+                fonts.AddFont("OpenSans-Semibold.ttf", "OpenSansSemibold");
+            });
+
+#if DEBUG
+        builder.Logging.AddDebug();
+#endif
+
+        var databasePath = Path.Combine(FileSystem.AppDataDirectory, NidoDatabaseOptions.DefaultFileName);
+
+        builder.Services
+            .AddSingleton(TimeProvider.System)
+            .AddNidoInfrastructure(databasePath)
+            .AddNidoUseCases()
+            .AddNidoPresentation();
+
+        return builder.Build();
+    }
+
+    /// <summary>Casos de uso de Nido.Core. Son transitorios y sin estado.</summary>
+    private static IServiceCollection AddNidoUseCases(this IServiceCollection services)
+    {
+        services.AddTransient<CreateTaskUseCase>();
+        services.AddTransient<CompleteTaskUseCase>();
+        services.AddTransient<ReopenTaskUseCase>();
+        services.AddTransient<DeleteTaskUseCase>();
+        services.AddTransient<GetTodayUseCase>();
+        services.AddTransient<CreateListUseCase>();
+        services.AddTransient<GetListsOverviewUseCase>();
+        services.AddTransient<GetListDetailUseCase>();
+        services.AddTransient<AskLastCompletionUseCase>();
+        services.AddTransient<GetRecentActivityUseCase>();
+        services.AddTransient<SaveMemoryUseCase>();
+        services.AddTransient<SearchMemoriesUseCase>();
+
+        // Fase 0: asistente basado en reglas. Se reemplazará por la implementación con Gemini.
+        services.AddTransient<IAssistant, RuleBasedAssistant>();
+        return services;
+    }
+
+    private static IServiceCollection AddNidoPresentation(this IServiceCollection services)
+    {
+        services.AddSingleton<AppInitializer>();
+        services.AddSingleton<IDialogService, ShellDialogService>();
+
+        services.AddTransient<TodayViewModel>();
+        services.AddTransient<TalkViewModel>();
+        services.AddTransient<ListsViewModel>();
+        services.AddTransient<ListDetailViewModel>();
+        services.AddTransient<AssistantViewModel>();
+
+        services.AddTransient<TodayPage>();
+        services.AddTransient<TalkPage>();
+        services.AddTransient<ListsPage>();
+        services.AddTransient<ListDetailPage>();
+        services.AddTransient<AssistantPage>();
+        return services;
+    }
+}

@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="Nido.App.Views.TodayPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:views="clr-namespace:Nido.App.Views"
+    xmlns:vm="clr-namespace:Nido.App.ViewModels"
+    Title="Hoy"
+    x:DataType="vm:TodayViewModel">
+
+    <RefreshView Command="{Binding LoadCommand}" IsRefreshing="{Binding IsRefreshing}">
+        <CollectionView
+            IsGrouped="True"
+            ItemsSource="{Binding Groups}"
+            SelectionMode="None">
+
+            <CollectionView.Header>
+                <VerticalStackLayout Padding="24,36,24,4" Spacing="6">
+                    <Label Style="{StaticResource Eyebrow}" Text="{Binding DateText}" />
+                    <Label Style="{StaticResource ScreenTitle}" Text="{Binding Greeting}" />
+                    <Label
+                        FontSize="15"
+                        Style="{StaticResource Caption}"
+                        Text="{Binding SummaryText}" />
+
+                    <Border Margin="0,18,0,0" Style="{StaticResource Card}">
+                        <Grid
+                            ColumnDefinitions="*,Auto"
+                            RowDefinitions="Auto,Auto"
+                            RowSpacing="12">
+                            <Label Style="{StaticResource Caption}" Text="Progreso del día" />
+                            <Label
+                                Grid.Column="1"
+                                FontFamily="OpenSansSemibold"
+                                Text="{Binding ProgressText}"
+                                TextColor="{StaticResource Amber}" />
+                            <ProgressBar
+                                Grid.Row="1"
+                                Grid.ColumnSpan="2"
+                                HeightRequest="8"
+                                Progress="{Binding Progress}" />
+                        </Grid>
+                    </Border>
+                </VerticalStackLayout>
+            </CollectionView.Header>
+
+            <CollectionView.GroupHeaderTemplate>
+                <DataTemplate x:DataType="vm:TaskGroup">
+                    <Label Style="{StaticResource SectionHeader}" Text="{Binding Title}" />
+                </DataTemplate>
+            </CollectionView.GroupHeaderTemplate>
+
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="vm:TaskItemViewModel">
+                    <views:TaskRowView />
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+
+            <CollectionView.EmptyView>
+                <Label
+                    Margin="24"
+                    HorizontalTextAlignment="Center"
+                    Style="{StaticResource Caption}"
+                    Text="Tu día está despejado. 🌤️" />
+            </CollectionView.EmptyView>
+
+            <CollectionView.Footer>
+                <BoxView HeightRequest="24" Color="Transparent" />
+            </CollectionView.Footer>
+        </CollectionView>
+    </RefreshView>
+</ContentPage>

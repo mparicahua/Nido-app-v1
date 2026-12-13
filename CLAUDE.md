@@ -1,0 +1,112 @@
+# CLAUDE.md
+
+Guía para trabajar en **Nido**: app personal de tareas y memoria por voz en .NET MAUI (.NET 10, C#),
+solo Android por ahora. Proyecto de portafolio: la calidad del código y de la arquitectura importa
+tanto como la funcionalidad.
+
+La arquitectura completa, el modelo de datos y el plan de sincronización están en
+[`docs/arquitectura.md`](docs/arquitectura.md). Léelo antes de cambiar el esquema o agregar capas.
+
+## Comandos
+
+```bash
+# Pruebas (no necesitan el workload de MAUI)
+dotnet test tests/Nido.Tests
+
+# Compilar solo las capas puras
+dotnet build src/Nido.Infrastructure
+
+# App Android (requiere: dotnet workload install maui-android, JDK 17+ y Android SDK)
+dotnet build src/Nido.App -f net10.0-android
+dotnet build src/Nido.App -f net10.0-android -t:Run   # instala y abre en el emulador/dispositivo
+```
+
+`Nido.slnx` incluye la app: `dotnet build Nido.slnx` falla si no está instalado el workload de MAUI.
+Para validar sin Android, usa el proyecto de pruebas.
+
+## Estructura y reglas de dependencia
+
+```
+src/Nido.Core            Dominio: entidades, casos de uso, puertos (interfaces). Sin paquetes NuGet.
+src/Nido.Infrastructure  SQLite (sqlite-net-pcl) detrás de los puertos de Core. Migraciones y seeder.
+src/Nido.App             MAUI: Views (XAML), ViewModels (CommunityToolkit.Mvvm), Controls (orbe SkiaSharp).
+tests/Nido.Tests         xUnit: dominio, casos de uso (dobles en memoria) e integración con SQLite real.
+```
+
+- **Core no depende de nada** (ni MAUI, ni SQLite, ni paquetes). Si necesitas algo externo, define
+  una interfaz en `Nido.Core/Abstractions` e impleméntala en Infrastructure.
+- **Infrastructure** solo conoce Core. Sus clases concretas son `internal`; se exponen vía
+  `DependencyInjection.AddNidoInfrastructure`.
+- **App** usa casos de uso; los ViewModels no tocan repositorios ni SQL. App referencia
+  Infrastructure únicamente para registrar dependencias en `MauiProgram`.
+- Toda dependencia nueva se registra en `MauiProgram.cs` (casos de uso y ViewModels: transient;
+  base de datos y repositorios: singleton).
+
+## Convenciones
+
+**Idioma**: identificadores y nombres de archivos en **inglés**; textos de UI, comentarios XML,
+documentación, mensajes de excepción y nombres de pruebas descriptivos en **español**.
+
+**C#**
+- Namespaces con ámbito de archivo, `Nullable` y `ImplicitUsings` activados.
+- Constructores primarios para inyectar dependencias en casos de uso, repositorios y ViewModels.
+- Campos privados `_camelCase`. Clases `sealed` salvo que se diseñen para herencia.
+- `Nido.Core`, `Nido.Infrastructure` y `Nido.Tests` compilan con **advertencias como errores**
+  (`Directory.Build.props`). No suprimas analizadores sin justificarlo en `.editorconfig`.
+- Versiones de NuGet **solo** en `Directory.Packages.props` (Central Package Management);
+  en los `.csproj` va `<PackageReference Include="..." />` sin versión.
+
+**Dominio**
+- Toda entidad hereda de `Entity`: `Id` (UUID v7 vía `IdGenerator.NewId(timeProvider)`),
+  `CreatedAt`, `UpdatedAt`, `DeletedAt`.
+- Las mutaciones pasan por métodos de la entidad que llaman a `Touch(now)`. Nada de setters públicos.
+- Nunca borres filas: usa `SoftDelete(now)`. Las consultas filtran `deleted_at IS NULL`.
+- El tiempo siempre viene de `TimeProvider` inyectado; nunca `DateTime.Now`/`DateTimeOffset.UtcNow`
+  en Core ni Infrastructure.
+- Completar o reabrir una tarea genera un `CompletionEvent` y se guarda con
+  `ITaskRepository.UpdateWithEventAsync` (transacción única).
+- Errores de reglas de negocio: `DomainException`; entidad inexistente: `NotFoundException`.
+
+**Persistencia**
+- Tablas y columnas en `snake_case`; fechas como milisegundos Unix UTC (`INTEGER`).
+- Las entidades no llevan atributos de SQLite: se mapean desde/hacia `Persistence/Records/*Record`
+  con `RecordMapper`. Las entidades se reconstruyen con su método estático `Rehydrate`.
+- Cada escritura marca `is_dirty = 1` (outbox para la futura sincronización con Supabase).
+- **Cambiar el esquema = nueva migración** (`Migrations/V2….cs` añadida al final de
+  `SchemaMigrator.Migrations`). Nunca edites una migración ya publicada. Actualiza la tabla
+  correspondiente en `docs/arquitectura.md`.
+- Consultas con SQL explícito y parámetros (`?`), nunca interpolando valores. Para `LIKE` usa
+  `RecordMapper.ToLikeContains`.
+
+**MVVM / XAML**
+- `[ObservableProperty]` sobre propiedades parciales (`public partial string X { get; set; }`) y
+  `[RelayCommand]` para comandos.
+- Todas las páginas y plantillas declaran `x:DataType` (bindings compilados). Para comandos del
+  ViewModel de la página dentro de una plantilla: `Source={RelativeSource AncestorType={x:Type vm:…}}, x:DataType=vm:…`.
+- Colores y estilos solo desde `Resources/Styles/Colors.xaml` y `Styles.xaml`; tema oscuro único.
+- Las páginas reciben su ViewModel por constructor y cargan datos en `OnAppearing`.
+- Los ViewModels esperan `AppInitializer.EnsureInitializedAsync()` antes de leer datos.
+
+**Pruebas**
+- Nombre: `Metodo_Escenario` o una frase que describa el comportamiento.
+- Casos de uso: con `InMemoryStore` (tests/Nido.Tests/Support). Repositorios: con
+  `SqliteTestDatabase` (archivo temporal real y el mismo registro de DI que la app).
+- Reloj: `TestClock.Create()` (zona UTC−5 fija, 13/12/2026 10:00 local).
+- Toda regla de dominio o consulta nueva lleva su prueba.
+
+## Lo que NO se hace (todavía)
+
+- **Sin claves ni secretos en el código ni en el repo** (Supabase, Gemini, keystores). Irán en
+  secretos de CI o configuración local ignorada por git.
+- Sin integración con Gemini: el asistente es `RuleBasedAssistant` (reglas locales) detrás de
+  `IAssistant`. Gemini será otra implementación del mismo puerto.
+- Sin sincronización todavía: el plan está en `docs/arquitectura.md` §5; respeta `is_dirty`,
+  `updated_at` y el borrado lógico para no romperlo.
+- Sin permisos de micrófono/red en el manifiesto hasta que se usen.
+
+## CI
+
+`.github/workflows/ci.yml` corre en cada push y pull request:
+1. **test**: compila y ejecuta `tests/Nido.Tests` (Release) y publica resultados y cobertura.
+2. **android**: instala el workload `maui-android`, compila `Nido.App` en Release y publica el APK
+   como artefacto.
