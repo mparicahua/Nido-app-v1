@@ -1,0 +1,45 @@
+# Nido 🪺
+
+[![CI](https://github.com/mparicahua/Nido-app-v1/actions/workflows/ci.yml/badge.svg)](https://github.com/mparicahua/Nido-app-v1/actions/workflows/ci.yml)
+
+App personal de **tareas y memoria por voz** para Android, hecha con .NET MAUI (.NET 10).
+Nido recuerda lo que haces para poder responder preguntas como *"¿ya compré aceite?"* o
+*"¿dónde dejé las llaves de repuesto?"*.
+
+![Estados del orbe de voz](docs/img/orbe-estados.png)
+
+## Estado: fase 0
+
+- Solución con Clean Architecture: `Core` (dominio y casos de uso), `Infrastructure` (SQLite),
+  `App` (MAUI + MVVM) y `Tests` (xUnit).
+- Modelo de datos listo para sincronizar con Supabase: UUID v7, auditoría de fechas, borrado
+  lógico, outbox local e historial de tareas hechas.
+- Pantallas **Hoy**, **Hablar con Nido**, **Listas** y **Asistente** con datos de ejemplo, barra
+  inferior y orbe animado con SkiaSharp.
+- CI con GitHub Actions: pruebas + compilación del APK en cada push y pull request.
+
+Aún sin voz real, sin IA y sin sincronización: ver la [hoja de ruta](docs/arquitectura.md#7-hoja-de-ruta).
+
+## Arquitectura
+
+```
+Nido.App  ──►  Nido.Core  ◄──  Nido.Infrastructure
+ (MAUI)        (dominio)        (SQLite)
+```
+
+Detalles, tablas y plan de sincronización: **[docs/arquitectura.md](docs/arquitectura.md)**.
+Convenciones de código: **[CLAUDE.md](CLAUDE.md)**.
+
+## Cómo ejecutarlo
+
+Requisitos: .NET SDK 10, workload `maui-android`, JDK 17+ y Android SDK (o Visual Studio /
+Rider con soporte MAUI).
+
+```bash
+dotnet workload install maui-android
+dotnet test tests/Nido.Tests                          # pruebas
+dotnet build src/Nido.App -f net10.0-android -t:Run   # app en emulador o dispositivo
+```
+
+También puedes descargar el APK generado por CI desde la pestaña **Actions** (artefacto
+`nido-android-apk`).

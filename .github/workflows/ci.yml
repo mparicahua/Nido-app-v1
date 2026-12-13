@@ -1,0 +1,102 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+
+jobs:
+  test:
+    name: Core + Infrastructure (pruebas)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-test-${{ runner.os }}-${{ hashFiles('Directory.Packages.props', '**/*.csproj') }}
+          restore-keys: nuget-test-${{ runner.os }}-
+
+      - name: Restaurar
+        run: dotnet restore tests/Nido.Tests/Nido.Tests.csproj
+
+      - name: Compilar
+        run: dotnet build tests/Nido.Tests/Nido.Tests.csproj -c Release --no-restore
+
+      - name: Probar
+        run: >
+          dotnet test tests/Nido.Tests/Nido.Tests.csproj -c Release --no-build
+          --logger "trx;LogFileName=resultados.trx"
+          --logger "console;verbosity=normal"
+          --collect "XPlat Code Coverage"
+          --results-directory TestResults
+
+      - name: Publicar resultados
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: resultados-pruebas
+          path: TestResults
+          if-no-files-found: ignore
+
+  android:
+    name: App MAUI (Android)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: microsoft
+          java-version: '21'
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-android-${{ runner.os }}-${{ hashFiles('Directory.Packages.props', '**/*.csproj') }}
+          restore-keys: nuget-android-${{ runner.os }}-
+
+      - name: Instalar workload de MAUI para Android
+        run: dotnet workload install maui-android
+
+      - name: Instalar dependencias del SDK de Android
+        run: >
+          dotnet build src/Nido.App/Nido.App.csproj -t:InstallAndroidDependencies -f net10.0-android
+          -p:AndroidSdkDirectory="$ANDROID_HOME" -p:AcceptAndroidSDKLicenses=True
+
+      - name: Compilar APK
+        run: >
+          dotnet publish src/Nido.App/Nido.App.csproj -c Release -f net10.0-android
+          -p:AndroidSdkDirectory="$ANDROID_HOME" -p:AndroidPackageFormats=apk
+          -o artifacts/android
+
+      - name: Publicar APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: nido-android-apk
+          path: artifacts/android/*-Signed.apk
+          if-no-files-found: error
+          retention-days: 14
