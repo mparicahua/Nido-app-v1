@@ -1,0 +1,31 @@
+# Build
+bin/
+obj/
+artifacts/
+TestResults/
+*.binlog
+
+# IDEs
+.vs/
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.user
+*.suo
+*.DotSettings.user
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Android
+*.apk
+*.aab
+*.keystore
+*.jks
+
+# Secretos y configuración local: nunca se suben al repo
+*.env
+.env*
+appsettings.Local.json
+secrets.json
