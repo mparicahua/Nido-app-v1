@@ -110,3 +110,11 @@ documentación, mensajes de excepción y nombres de pruebas descriptivos en **es
 1. **test**: compila y ejecuta `tests/Nido.Tests` (Release) y publica resultados y cobertura.
 2. **android**: instala el workload `maui-android`, compila `Nido.App` en Release y publica el APK
    como artefacto.
+
+Si `dotnet workload install maui-android` falla con un 500 de nuget.org (su endpoint de metadatos
+`registration` falla con algunos packs de Android), instala desde una carpeta local como hace el CI:
+
+```bash
+python3 eng/download-workload-packs.py maui-android ./.packs linux-x64   # osx-arm64, win-x64…
+dotnet workload install maui-android --skip-manifest-update --source ./.packs
+```
