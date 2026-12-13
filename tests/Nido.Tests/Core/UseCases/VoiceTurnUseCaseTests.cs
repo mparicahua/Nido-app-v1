@@ -89,6 +89,39 @@ public class VoiceTurnUseCaseTests
     }
 
     [Fact]
+    public async Task ListenAndReply_SpeechOutputFails_StillAnswersInWriting()
+    {
+        var failure = new InvalidOperationException("Motor de síntesis no disponible");
+        _output.FailWith = failure;
+
+        var result = await UseCase.ListenAndReplyAsync(_progress);
+
+        Assert.Equal(VoiceTurnOutcome.Answered, result.Outcome);
+        Assert.Equal("Respuesta a: ¿Ya compré aceite?", result.ReplyText);
+        Assert.False(result.WasSpoken);
+        Assert.Same(failure, result.SpeechOutputError);
+        Assert.Contains(_progress.Items, u => u.Phase == VoicePhase.Speaking && u.Text == result.ReplyText);
+        Assert.Equal(VoicePhase.Idle, _progress.Items[^1].Phase);
+    }
+
+    [Fact]
+    public async Task ListenAndReply_NotUnderstoodAndSpeechOutputFails_ReturnsTheErrorToo()
+    {
+        _input.NextResult = SpeechInputResult.NotUnderstood;
+        _output.FailWith = new InvalidOperationException("Motor de síntesis no disponible");
+
+        var result = await UseCase.ListenAndReplyAsync(_progress);
+
+        Assert.Equal(VoiceTurnOutcome.NotUnderstood, result.Outcome);
+        Assert.False(result.WasSpoken);
+        Assert.NotNull(result.SpeechOutputError);
+    }
+
+    [Fact]
+    public async Task ListenAndReply_SpeechOutputSucceeds_HasNoError() =>
+        Assert.Null((await UseCase.ListenAndReplyAsync(_progress)).SpeechOutputError);
+
+    [Fact]
     public async Task ListenAndReply_PermissionDenied_DoesNotListen()
     {
         _input.PermissionGranted = false;
