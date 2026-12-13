@@ -32,7 +32,8 @@ public enum VoiceTurnOutcome
 /// <param name="UserText">Lo que dijo el usuario, si se reconoció.</param>
 /// <param name="ReplyText">Lo que Nido responde (o la explicación del problema).</param>
 /// <param name="WasSpoken">Si la respuesta se leyó en voz alta.</param>
-public sealed record VoiceTurnResult(VoiceTurnOutcome Outcome, string? UserText, string ReplyText, bool WasSpoken);
+/// <param name="Proposal">Tareas o cosas hechas que el usuario debe confirmar antes de guardarse.</param>
+public sealed record VoiceTurnResult(VoiceTurnOutcome Outcome, string? UserText, string ReplyText, bool WasSpoken, TaskProposal? Proposal = null);
 
 /// <summary>
 /// Un turno de conversación por voz: escuchar → entender → responder en voz alta.
@@ -117,7 +118,7 @@ public sealed class VoiceTurnUseCase(ISpeechInput speechInput, ISpeechOutput spe
             await speechOutput.SpeakAsync(reply.Text, cancellationToken);
         }
 
-        return new VoiceTurnResult(VoiceTurnOutcome.Answered, utterance, reply.Text, speakReply);
+        return new VoiceTurnResult(VoiceTurnOutcome.Answered, utterance, reply.Text, speakReply, reply.Proposal);
     }
 
     /// <summary>Si no se entendió, se pide repetir también en voz alta: es lo natural en una conversación.</summary>

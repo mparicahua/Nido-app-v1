@@ -17,6 +17,7 @@ public sealed record TranscriptLine(string Speaker, string Text, bool IsUser);
 public sealed partial class TalkViewModel(
     AppInitializer initializer,
     VoiceTurnUseCase voiceTurn,
+    INavigationService navigation,
     ILogger<TalkViewModel> logger) : ObservableObject, IDisposable
 {
     private const string IdleStatus = "Toca el orbe para hablar";
@@ -26,14 +27,15 @@ public sealed partial class TalkViewModel(
 
     public ObservableCollection<TranscriptLine> Transcript { get; } =
     [
-        new("Nido", "Hola. Toca el orbe y pregúntame algo, por ejemplo «¿ya compré aceite?».", false),
+        new("Nido", "Hola. Toca el orbe y dime algo, por ejemplo «agrega pan y leche a compras» o «ya compré aceite».", false),
     ];
 
     public IReadOnlyList<string> Suggestions { get; } =
     [
         "¿Ya compré aceite?",
+        "Agrega pan, leche y huevos a compras",
+        "Ya pagué la luz",
         "¿Dónde dejé las llaves?",
-        "¿Ya pagué la luz?",
     ];
 
     [ObservableProperty]
@@ -70,14 +72,17 @@ public sealed partial class TalkViewModel(
             return Task.CompletedTask;
         }
 
-        return RunTurnAsync((progress, ct) => voiceTurn.ListenAndReplyAsync(progress, SpeakReplies, ct));
+        return RunTurnAndReviewAsync((progress, ct) => voiceTurn.ListenAndReplyAsync(progress, SpeakReplies, ct));
     }
 
     [RelayCommand]
     private Task AskSuggestionAsync(string suggestion) =>
         IsBusy
             ? Task.CompletedTask
-            : RunTurnAsync((progress, ct) => voiceTurn.ReplyAsync(suggestion, progress, SpeakReplies, ct));
+            : RunTurnAndReviewAsync((progress, ct) => voiceTurn.ReplyAsync(suggestion, progress, SpeakReplies, ct));
+
+    [RelayCommand]
+    private Task OpenSettingsAsync() => navigation.GoToSettingsAsync();
 
     /// <summary>Detiene el turno en curso (p. ej. al salir de la pantalla).</summary>
     public void Cancel()
@@ -90,7 +95,31 @@ public sealed partial class TalkViewModel(
 
     public void Dispose() => Cancel();
 
-    private async Task RunTurnAsync(Func<IProgress<VoiceTurnUpdate>, CancellationToken, Task<VoiceTurnResult>> turn)
+    /// <summary>
+    /// Ejecuta el turno y, si Nido propone tareas o cosas hechas, abre la confirmación cuando el turno
+    /// ya terminó (el orbe vuelve al reposo mientras el usuario revisa).
+    /// </summary>
+    private async Task RunTurnAndReviewAsync(Func<IProgress<VoiceTurnUpdate>, CancellationToken, Task<VoiceTurnResult>> turn)
+    {
+        var result = await RunTurnAsync(turn);
+        if (result?.Proposal is not { } proposal)
+        {
+            return;
+        }
+
+        try
+        {
+            var saved = await navigation.ReviewProposalAsync(proposal);
+            Transcript.Add(new TranscriptLine("Nido", saved?.Summary ?? "De acuerdo, no guardé nada.", false));
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Falló la confirmación de la propuesta.");
+            Transcript.Add(new TranscriptLine("Nido", "Uy, no pude abrir la confirmación. No guardé nada.", false));
+        }
+    }
+
+    private async Task<VoiceTurnResult?> RunTurnAsync(Func<IProgress<VoiceTurnUpdate>, CancellationToken, Task<VoiceTurnResult>> turn)
     {
         var session = new CancellationTokenSource();
         _turn = session;
@@ -114,15 +143,19 @@ public sealed partial class TalkViewModel(
             {
                 Transcript.Add(new TranscriptLine("Nido", result.ReplyText, false));
             }
+
+            return result;
         }
         catch (OperationCanceledException)
         {
             // El usuario tocó el orbe otra vez o salió de la pantalla.
+            return null;
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "Falló el turno de voz.");
             Transcript.Add(new TranscriptLine("Nido", "Uy, algo falló con la voz. Inténtalo de nuevo.", false));
+            return null;
         }
         finally
         {

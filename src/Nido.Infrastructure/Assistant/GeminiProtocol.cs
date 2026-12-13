@@ -1,0 +1,202 @@
+using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Nido.Core.Abstractions;
+
+namespace Nido.Infrastructure.Assistant;
+
+/// <summary>
+/// Formato de la petición y de la respuesta de <c>generateContent</c> con salida estructurada (JSON).
+/// </summary>
+/// <remarks>
+/// Se arma y se lee con <see cref="JsonNode"/> y <see cref="JsonDocument"/>, sin serialización por
+/// reflexión, para que el recorte (trimming) del APK no rompa nada.
+/// </remarks>
+internal static class GeminiProtocol
+{
+    public const int MaxTasks = 20;
+
+    private static readonly CultureInfo Spanish = CultureInfo.GetCultureInfo("es");
+
+    private static readonly Dictionary<string, AssistantIntent> Intents = new(StringComparer.Ordinal)
+    {
+        ["create_tasks"] = AssistantIntent.CreateTasks,
+        ["log_done"] = AssistantIntent.LogDone,
+        ["ask_history"] = AssistantIntent.AskHistory,
+        ["save_memory"] = AssistantIntent.SaveMemory,
+        ["recall_memory"] = AssistantIntent.RecallMemory,
+        ["unknown"] = AssistantIntent.Unknown,
+    };
+
+    public static JsonObject BuildRequest(string utterance, InterpretationContext context) => new()
+    {
+        ["systemInstruction"] = new JsonObject
+        {
+            ["parts"] = new JsonArray(new JsonObject { ["text"] = SystemInstruction(context) }),
+        },
+        ["contents"] = new JsonArray(new JsonObject
+        {
+            ["role"] = "user",
+            ["parts"] = new JsonArray(new JsonObject { ["text"] = utterance }),
+        }),
+        ["generationConfig"] = new JsonObject
+        {
+            ["temperature"] = 0,
+            ["responseMimeType"] = "application/json",
+            ["responseSchema"] = ResponseSchema(),
+        },
+    };
+
+    /// <summary>Instrucciones del sistema: qué significa cada campo y el contexto para resolver fechas y listas.</summary>
+    public static string SystemInstruction(InterpretationContext context)
+    {
+        var today = context.Today;
+        var lists = context.ListNames.Count == 0
+            ? "(no hay listas)"
+            : string.Join(", ", context.ListNames.Select(n => $"\"{n}\""));
+
+        return $"""
+            Eres el intérprete de Nido, una app personal de tareas y memoria en español.
+            Recibes lo que dijo el usuario (a menudo transcrito por voz, sin signos de puntuación) y
+            devuelves solo JSON según el esquema:
+
+            - intent:
+              - "create_tasks": quiere agregar tareas o cosas por comprar o hacer. Un elemento en
+                "tasks" por cada cosa ("agrega pan y leche" son dos).
+              - "log_done": cuenta que YA hizo algo ("ya compré aceite", "pagué la luz"). En "tasks",
+                lo que hizo en pocas palabras, sin el verbo ni artículos ("aceite", "luz").
+              - "ask_history": pregunta si hizo algo o cuándo ("¿ya compré aceite?", "cuándo regué
+                las plantas"). En "query", el objeto en pocas palabras ("aceite").
+              - "save_memory": quiere que recuerdes un dato ("recuerda que las llaves están en el
+                cajón azul"). En "memory", el dato como una oración completa.
+              - "recall_memory": busca un dato guardado ("dónde dejé las llaves"). En "query", las
+                palabras clave ("llaves").
+              - "unknown": nada de lo anterior.
+            - Una frase como "ya compré aceite" sin signos de pregunta es "log_done".
+            - Títulos de tareas: breves, con mayúscula inicial e incluyendo la acción cuando no es
+              una compra ("Llamar al dentista", "Pan").
+            - "list": solo si el usuario nombra una lista. Si se parece a una de estas, usa su nombre
+              exacto: {lists}.
+            - "due_date" (AAAA-MM-DD) y "due_time" (HH:mm, 24 h): solo si se mencionan. Hoy es
+              {today.ToString("dddd", Spanish)} {today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}.
+            - No inventes tareas ni datos que el usuario no dijo.
+            """;
+    }
+
+    /// <summary>Esquema (subconjunto de OpenAPI 3.0) que Gemini respeta en <c>responseSchema</c>.</summary>
+    public static JsonObject ResponseSchema() => new()
+    {
+        ["type"] = "OBJECT",
+        ["properties"] = new JsonObject
+        {
+            ["intent"] = new JsonObject
+            {
+                ["type"] = "STRING",
+                ["enum"] = new JsonArray([.. Intents.Keys.Select(k => JsonValue.Create(k))]),
+            },
+            ["tasks"] = new JsonObject
+            {
+                ["type"] = "ARRAY",
+                ["items"] = new JsonObject
+                {
+                    ["type"] = "OBJECT",
+                    ["properties"] = new JsonObject
+                    {
+                        ["title"] = new JsonObject { ["type"] = "STRING" },
+                        ["list"] = new JsonObject { ["type"] = "STRING", ["nullable"] = true },
+                        ["due_date"] = new JsonObject { ["type"] = "STRING", ["nullable"] = true, ["description"] = "AAAA-MM-DD" },
+                        ["due_time"] = new JsonObject { ["type"] = "STRING", ["nullable"] = true, ["description"] = "HH:mm" },
+                    },
+                    ["required"] = new JsonArray("title"),
+                },
+            },
+            ["query"] = new JsonObject { ["type"] = "STRING", ["nullable"] = true },
+            ["memory"] = new JsonObject { ["type"] = "STRING", ["nullable"] = true },
+        },
+        ["required"] = new JsonArray("intent", "tasks"),
+    };
+
+    /// <summary>Extrae la interpretación de la respuesta de <c>generateContent</c>, o <c>null</c> si no es válida.</summary>
+    public static UtteranceInterpretation? ParseResponse(string responseBody)
+    {
+        try
+        {
+            using var response = JsonDocument.Parse(responseBody);
+            if (!response.RootElement.TryGetProperty("candidates", out var candidates)
+                || candidates.ValueKind != JsonValueKind.Array
+                || candidates.GetArrayLength() == 0
+                || !candidates[0].TryGetProperty("content", out var content)
+                || !content.TryGetProperty("parts", out var parts)
+                || parts.ValueKind != JsonValueKind.Array
+                || parts.GetArrayLength() == 0
+                || !parts[0].TryGetProperty("text", out var text)
+                || text.ValueKind != JsonValueKind.String)
+            {
+                return null;
+            }
+
+            return ParseInterpretation(text.GetString()!);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Lee el JSON que generó el modelo (el que sigue <see cref="ResponseSchema"/>).</summary>
+    public static UtteranceInterpretation? ParseInterpretation(string json)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object
+                || GetString(root, "intent") is not { } intentName
+                || !Intents.TryGetValue(intentName, out var intent))
+            {
+                return null;
+            }
+
+            var tasks = new List<InterpretedTask>();
+            if (root.TryGetProperty("tasks", out var taskArray) && taskArray.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var item in taskArray.EnumerateArray().Take(MaxTasks))
+                {
+                    if (item.ValueKind == JsonValueKind.Object && GetString(item, "title") is { } title)
+                    {
+                        tasks.Add(new InterpretedTask(
+                            title,
+                            GetString(item, "list"),
+                            ParseDate(GetString(item, "due_date")),
+                            ParseTime(GetString(item, "due_time"))));
+                    }
+                }
+            }
+
+            return new UtteranceInterpretation(intent, tasks, GetString(root, "query"), GetString(root, "memory"));
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Si un error de la API indica que la clave no sirve (inválida, revocada o sin permiso).</summary>
+    public static bool IsKeyRejected(int statusCode, string responseBody) =>
+        statusCode is 401 or 403
+        || (statusCode == 400 && responseBody.Contains("API_KEY_INVALID", StringComparison.Ordinal));
+
+    private static string? GetString(JsonElement element, string property) =>
+        element.TryGetProperty(property, out var value)
+        && value.ValueKind == JsonValueKind.String
+        && value.GetString() is { } text
+        && !string.IsNullOrWhiteSpace(text)
+            ? text.Trim()
+            : null;
+
+    private static DateOnly? ParseDate(string? text) =>
+        DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ? date : null;
+
+    private static TimeOnly? ParseTime(string? text) =>
+        TimeOnly.TryParseExact(text, ["HH:mm", "H:mm", "HH:mm:ss"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var time) ? time : null;
+}

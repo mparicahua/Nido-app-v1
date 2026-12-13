@@ -30,6 +30,17 @@ public class VoiceTurnUseCaseTests
     }
 
     [Fact]
+    public async Task ListenAndReply_PassesTheProposalToConfirm()
+    {
+        var proposal = new TaskProposal(AssistantIntent.CreateTasks, [new ProposedTask(ProposedTaskKind.Create, "Pan")], EntitySource.Voice);
+        _assistant.NextProposal = proposal;
+
+        var result = await UseCase.ListenAndReplyAsync(_progress);
+
+        Assert.Same(proposal, result.Proposal);
+    }
+
+    [Fact]
     public async Task ListenAndReply_ReportsPhasesInOrder()
     {
         await UseCase.ListenAndReplyAsync(_progress);

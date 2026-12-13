@@ -30,6 +30,12 @@ internal sealed class InMemoryStore : ITaskRepository, ITaskListRepository, ICom
     public Task<IReadOnlyList<TaskItem>> GetCompletedBetweenAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken = default) =>
         Result(Tasks.Where(t => !t.IsDeleted && t.IsDone && t.CompletedAt >= from && t.CompletedAt < to));
 
+    public Task<IReadOnlyList<TaskItem>> FindPendingByTitleAsync(string normalizedTerm, int limit, CancellationToken cancellationToken = default) =>
+        Result(Tasks
+            .Where(t => !t.IsDeleted && !t.IsDone && t.NormalizedTitle.Contains(normalizedTerm, StringComparison.Ordinal))
+            .OrderByDescending(t => t.CreatedAt)
+            .Take(limit));
+
     public Task<IReadOnlyDictionary<Guid, (int Pending, int Total)>> CountByListAsync(CancellationToken cancellationToken = default)
     {
         IReadOnlyDictionary<Guid, (int, int)> counts = Tasks
@@ -49,6 +55,13 @@ internal sealed class InMemoryStore : ITaskRepository, ITaskListRepository, ICom
 
     public Task UpdateWithEventAsync(TaskItem task, CompletionEvent completionEvent, CancellationToken cancellationToken = default)
     {
+        Events.Add(completionEvent);
+        return Task.CompletedTask;
+    }
+
+    public Task AddWithEventAsync(TaskItem task, CompletionEvent completionEvent, CancellationToken cancellationToken = default)
+    {
+        Tasks.Add(task);
         Events.Add(completionEvent);
         return Task.CompletedTask;
     }

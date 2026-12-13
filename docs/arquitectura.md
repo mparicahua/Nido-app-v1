@@ -1,17 +1,18 @@
 # Arquitectura de Nido
 
 Nido es una app personal de tareas y memoria por voz. Este documento describe cómo está construida
-(fases 0 y 1), el modelo de datos local, la conversación por voz y el plan para sincronizar con
-Supabase más adelante.
+(fases 0 y 1), el modelo de datos local, el asistente (Gemini con respaldo por reglas), la
+conversación por voz y el plan para sincronizar con Supabase más adelante.
 
 - [1. Capas](#1-capas)
 - [2. Proyectos](#2-proyectos)
 - [3. Modelo de datos](#3-modelo-de-datos)
 - [4. El historial: "¿ya compré aceite?"](#4-el-historial-ya-compré-aceite)
-- [5. Voz](#5-voz)
-- [6. Plan de sincronización con Supabase](#6-plan-de-sincronización-con-supabase)
-- [7. Decisiones de diseño](#7-decisiones-de-diseño)
-- [8. Hoja de ruta](#8-hoja-de-ruta)
+- [5. El asistente: entender y confirmar](#5-el-asistente-entender-y-confirmar)
+- [6. Voz](#6-voz)
+- [7. Plan de sincronización con Supabase](#7-plan-de-sincronización-con-supabase)
+- [8. Decisiones de diseño](#8-decisiones-de-diseño)
+- [9. Hoja de ruta](#9-hoja-de-ruta)
 
 ---
 
@@ -23,7 +24,7 @@ Clean Architecture con una regla simple: **las dependencias apuntan hacia el dom
 flowchart LR
     App["Nido.App<br/>MAUI · MVVM · SkiaSharp"] --> Core
     App --> Infra
-    Infra["Nido.Infrastructure<br/>SQLite (sqlite-net-pcl)"] --> Core
+    Infra["Nido.Infrastructure<br/>SQLite (sqlite-net-pcl) · Gemini (HTTP)"] --> Core
     Tests["Nido.Tests<br/>xUnit"] --> Core
     Tests --> Infra
     Core["Nido.Core<br/>Entidades · Casos de uso · Puertos"]
@@ -37,12 +38,13 @@ flowchart LR
 
 - **Core** define *qué* hace Nido: entidades con sus reglas, casos de uso y las interfaces
   (puertos) que necesita: `ITaskRepository`, `ICompletionHistoryRepository`, `IAssistant`,
-  `ISpeechInput`, `ISpeechOutput`…
-- **Infrastructure** define *cómo*: implementa los puertos con SQLite. Más adelante aquí vivirán
-  el cliente de Supabase y el de Gemini.
+  `IUtteranceInterpreter`, `IApiKeyStore`, `ISpeechInput`, `ISpeechOutput`…
+- **Infrastructure** define *cómo*: implementa los puertos con SQLite y el intérprete con Gemini
+  (`HttpClient` + `System.Text.Json`, sin SDK). Más adelante aquí vivirá el cliente de Supabase.
 - **App** es la presentación: páginas XAML, ViewModels (CommunityToolkit.Mvvm) y el orbe animado.
   También implementa los puertos que dependen del dispositivo: el reconocimiento de voz nativo de
-  Android (`Platforms/Android/Voice`) y la síntesis de voz.
+  Android (`Platforms/Android/Voice`), la síntesis de voz y el almacén seguro de la clave de Gemini
+  (`SecureStorage`).
   Los ViewModels solo hablan con casos de uso, nunca con repositorios ni SQL.
 
 El tiempo se inyecta como `TimeProvider` (BCL) en todos los casos de uso, por lo que las pruebas
@@ -55,21 +57,24 @@ máquina.
 src/
   Nido.Core/
     Entities/          Entity (base), TaskItem, TaskList, CompletionEvent, MemoryNote
-    Abstractions/      Puertos: repositorios, IAssistant, ISpeechInput, ISpeechOutput
-    UseCases/          Tasks/ Lists/ History/ Memories/ Assistant/ Voice/
+    Abstractions/      Puertos: repositorios, IAssistant, IUtteranceInterpreter, IApiKeyStore,
+                       ISpeechInput, ISpeechOutput; TaskProposal
+    UseCases/          Tasks/ Lists/ History/ Memories/ Assistant/ Voice/ Settings/
     Common/            TextNormalizer, IdGenerator (UUID v7), RelativeTime, QuestionTermExtractor
   Nido.Infrastructure/
     Persistence/       NidoDatabase, RecordMapper
       Records/         Filas de SQLite (DTOs con atributos de sqlite-net)
       Repositories/    Implementaciones Sqlite*Repository
       Migrations/      SchemaMigrator + V1InitialSchema (SQL explícito)
+    Assistant/         GeminiUtteranceInterpreter, GeminiProtocol (petición y esquema JSON), GeminiOptions
     Seeding/           DemoDataSeeder (datos de la fase 0)
     DependencyInjection.cs
   Nido.App/
-    Views/             TodayPage, TalkPage, ListsPage, ListDetailPage, AssistantPage, TaskRowView
+    Views/             TodayPage, TalkPage, ListsPage, ListDetailPage, AssistantPage,
+                       ConfirmTasksPage, SettingsPage, TaskRowView
     ViewModels/        Un ViewModel por pantalla + modelos de fila
     Controls/          OrbView (SKCanvasView) y OrbRenderer (dibujo puro con SkiaSharp)
-    Services/          AppInitializer, IDialogService, INavigationService
+    Services/          AppInitializer, IDialogService, INavigationService, SecureApiKeyStore
       Voice/           MauiSpeechOutput (TTS), UnsupportedSpeechInput
     Platforms/Android/
       Voice/           AndroidSpeechInput + SpeechListener (SpeechRecognizer nativo)
@@ -82,9 +87,11 @@ tests/
 | Pantalla | Qué muestra | Datos |
 |---|---|---|
 | **Hoy** | Saludo, progreso del día y tareas agrupadas (atrasadas, para hoy, cuando puedas, hechas hoy) | SQLite (datos de demo) |
-| **Hablar** | Orbe animado con 4 estados, texto parcial mientras hablas, transcripción, sugerencias y opción de respuesta hablada | **Voz real** (fase 1): reconocimiento nativo de Android y síntesis de voz; respuesta del `IAssistant` local |
+| **Hablar** | Orbe animado con 4 estados, texto parcial mientras hablas, transcripción, sugerencias y opción de respuesta hablada | **Voz real**: reconocimiento nativo de Android y síntesis de voz; respuesta de `NidoAssistant` |
 | **Listas** | Tarjetas por lista con avance; detalle con alta de elementos | SQLite |
-| **Asistente** | Chat escrito con Nido | `RuleBasedAssistant` (sin IA) |
+| **Asistente** | Chat escrito con Nido | `NidoAssistant` (Gemini o reglas locales) |
+| **Confirmar** | "Entendí N tareas": lo que Nido entendió, editable, antes de guardarlo | `TaskProposal` → `ApplyTaskProposalUseCase` |
+| **Ajustes** | Pegar o borrar la clave de Gemini; estado y nota de privacidad | `SecureStorage` |
 
 El orbe se dibuja en `OrbRenderer`, que no depende de MAUI. Su contorno es un círculo deformado por
 tres ondas senoidales; cada estado (`Idle`, `Listening`, `Thinking`, `Speaking`) cambia amplitud,
@@ -124,7 +131,7 @@ Los enums se guardan como `INTEGER` con valores explícitos en C# (nunca se reor
 | Columna | Tipo | Descripción |
 |---|---|---|
 | `id`, `created_at`, `updated_at`, `deleted_at`, `is_dirty` | | Comunes |
-| `list_id` | TEXT NULL | Lista a la que pertenece (sin FK en SQLite, ver §6). |
+| `list_id` | TEXT NULL | Lista a la que pertenece (sin FK en SQLite, ver §7). |
 | `title` | TEXT | Texto visible (máx. 200). |
 | `normalized_title` | TEXT | Minúsculas, sin tildes (conserva la ñ), espacios colapsados. Para búsquedas. |
 | `notes` | TEXT NULL | Notas libres. |
@@ -184,12 +191,13 @@ cualquier cambio de esquema es una migración nueva (`V2…`) agregada al final 
 sequenceDiagram
     actor U as Usuario
     participant VM as AssistantViewModel
-    participant A as IAssistant (RuleBasedAssistant)
+    participant A as IAssistant (NidoAssistant)
     participant UC as AskLastCompletionUseCase
     participant R as ICompletionHistoryRepository
     U->>VM: "¿Ya compré aceite?"
     VM->>A: ReplyAsync(texto)
-    A->>UC: ExecuteAsync(texto)
+    A->>A: intención AskHistory, query "aceite" (Gemini o reglas)
+    A->>UC: ExecuteAsync("aceite")
     UC->>UC: QuestionTermExtractor → "aceite"
     UC->>R: FindByTitleAsync("aceite")
     R-->>UC: eventos (más reciente primero)
@@ -207,11 +215,113 @@ Reglas:
 Completar o reabrir escribe la tarea y su evento en **una sola transacción**
 (`ITaskRepository.UpdateWithEventAsync`), así nunca hay una tarea hecha sin su registro.
 
-`QuestionTermExtractor` es una heurística de la fase 0 (quita palabras vacías y verbos comunes).
-Con Gemini, el modelo devolverá intención y término estructurados; la heurística queda como
-respaldo sin conexión.
+`QuestionTermExtractor` es una heurística (quita palabras vacías y verbos comunes). Con Gemini, el
+modelo ya devuelve el término limpio en `query`; la heurística queda para las reglas locales.
 
-## 5. Voz
+## 5. El asistente: entender y confirmar
+
+`NidoAssistant` (Core) separa **entender** de **hacer**:
+
+1. **Entender**: `IUtteranceInterpreter` convierte la frase en una `UtteranceInterpretation`
+   estructurada (intención, tareas, consulta, recuerdo). La implementación es
+   `GeminiUtteranceInterpreter` (Infrastructure). Si no hay clave, no hay red, Gemini tarda más de
+   10 s o responde algo inválido, devuelve un estado (`NotConfigured`, `InvalidKey`, `Unavailable`)
+   y el asistente usa `RuleBasedInterpreter`, que entiende las frases frecuentes sin red.
+2. **Hacer**: el asistente resuelve la intención con los casos de uso de siempre. Preguntas y
+   recuerdos se responden al momento. **Tareas nuevas y cosas hechas no se guardan solas**: se
+   devuelven como `TaskProposal` y la pantalla **Confirmar** ("Entendí 3 tareas") permite corregir
+   el texto o quitar elementos antes de que `ApplyTaskProposalUseCase` los guarde.
+
+```mermaid
+sequenceDiagram
+    actor U as Usuario
+    participant VM as TalkViewModel
+    participant A as NidoAssistant
+    participant G as IUtteranceInterpreter (Gemini)
+    participant C as ConfirmTasksPage
+    participant UC as ApplyTaskProposalUseCase
+    U->>VM: "agrega pan, leche y huevos a compras"
+    VM->>A: ReplyAsync(texto, Voice)
+    A->>G: InterpretAsync(texto, listas + fecha de hoy)
+    G-->>A: create_tasks · [Pan, Leche, Huevos] · lista "Compras"
+    A-->>VM: "Entendí 3 tareas…" + TaskProposal
+    VM->>C: ReviewProposalAsync(propuesta)
+    U->>C: corrige / desmarca · Guardar
+    C->>UC: ExecuteAsync(confirmadas)
+    UC-->>VM: "Listo: guardé 3 tareas."
+```
+
+### Salida estructurada de Gemini
+
+Se llama a `models/{modelo}:generateContent` con `responseMimeType: application/json` y un
+`responseSchema`, así Gemini solo puede responder con esta forma:
+
+```json
+{
+  "intent": "create_tasks | log_done | ask_history | save_memory | recall_memory | unknown",
+  "tasks": [{ "title": "Pan", "list": "Compras", "due_date": "2026-12-14", "due_time": "18:30" }],
+  "query": "aceite",
+  "memory": "Las llaves están en el cajón azul"
+}
+```
+
+- Las instrucciones del sistema incluyen la **fecha de hoy** (para "mañana", "el viernes") y los
+  **nombres de las listas** (para asignar "al súper" a la lista correcta). Nada más del usuario
+  se envía: ni tareas, ni historial, ni recuerdos.
+- La respuesta se lee con `JsonDocument` sin confiar en ella: intención desconocida, fechas
+  inválidas o títulos vacíos se descartan, y hay un máximo de 20 tareas.
+- El modelo por defecto es `gemini-flash-latest` (alias del Flash vigente); se cambia en
+  `GeminiOptions`. Temperatura 0 para respuestas estables.
+- Se usa la API REST con `HttpClient` y `JsonNode`, sin SDK ni serialización por reflexión: no
+  agrega dependencias y es seguro con el recorte del APK.
+
+### "Ya compré aceite": registrar lo hecho
+
+Una frase en pasado (`log_done`) **no es una pregunta**: se registra lo hecho hoy, con confirmación.
+
+| Caso | Propuesta | Ejemplo de respuesta |
+|---|---|---|
+| Hay una tarea pendiente que coincide | `CompleteExisting`: marcarla como hecha | "¿Marco «Aceite de oliva» como hecho hoy? La última vez fue hace un mes." |
+| No hay ninguna pendiente | `LogDoneNew`: crearla ya hecha (tarea + evento en una transacción, `AddWithEventAsync`) | "No tenías «Luz» pendiente. ¿Lo registro como hecho hoy?" |
+| Varias cosas | Una por cada una | "Entendí 2 cosas hechas: pan y leche. ¿Las marco como hechas hoy?" |
+
+Por voz no hay signos de interrogación y la entonación se pierde: "ya compré aceite" puede ser una
+pregunta. Por eso siempre se confirma, y la confirmación dice **cuándo fue la última vez**: si era
+una pregunta, la respuesta ya está ahí y basta con cancelar. Con signos de pregunta ("¿ya compré
+aceite?"), con "cuándo…", "la última vez…" o "… o no", es `ask_history`.
+
+La coincidencia busca tareas **pendientes** cuyo título normalizado contiene el término
+(`FindPendingByTitleAsync`); gana el título exacto y, si no, el más corto.
+
+### La clave de Gemini
+
+- **No está en el repo, ni en el CI, ni en el APK.** El usuario la pega una vez en **Ajustes** y
+  `SecureApiKeyStore` la guarda con `SecureStorage` (cifrada con una clave del Android Keystore;
+  la app tiene `allowBackup=false`, así que tampoco va a respaldos).
+- Viaja solo en la cabecera `x-goog-api-key` hacia `generativelanguage.googleapis.com`, nunca en la
+  URL ni en los registros.
+- Si Gemini la rechaza (401/403 o `API_KEY_INVALID`), la respuesta usa las reglas y avisa:
+  "Tu clave de Gemini no funcionó…".
+- `ManageApiKeyUseCase` valida que lo pegado parezca una clave y muestra solo sus últimos 4
+  caracteres.
+- Más adelante, con Supabase, la llamada a Gemini puede pasar a una función del servidor para que
+  la clave no esté ni en el teléfono (§7, Credenciales).
+
+### Reglas locales (sin clave)
+
+`RuleBasedInterpreter` trabaja por palabras (forma original para los títulos, normalizada para
+comparar) y entiende:
+
+| Frase | Intención |
+|---|---|
+| "agrega/añade/anota/pon pan, leche y huevos a compras" · "… a la lista del súper" | Varias tareas, con lista |
+| "tengo que / hay que / necesito / recuérdame llamar al dentista mañana" | Una tarea, con fecha (hoy, mañana, pasado mañana) |
+| "ya compré aceite" · "pagué la luz" · "ya me tomé la pastilla" | Registrar lo hecho |
+| "¿ya compré aceite?" · "cuándo pagué la luz" | Pregunta al historial |
+| "recuerda que…" · "anota que…" | Guardar un recuerdo |
+| "¿dónde…?" · "¿cuál…?" | Buscar un recuerdo |
+
+## 6. Voz
 
 Fase 1: Nido escucha y responde en voz alta.
 
@@ -253,8 +363,8 @@ sequenceDiagram
   pulsa con una cadencia parecida a la del habla mientras Nido responde.
 - **Permisos**: `RECORD_AUDIO` en el manifiesto y petición en tiempo de ejecución la primera vez.
   En `<queries>` se declaran los servicios de reconocimiento y de síntesis: desde Android 11, sin
-  eso la app no los "ve". La app sigue **sin permiso de Internet**: el reconocimiento lo hace el
-  servicio de voz del sistema.
+  eso la app no los "ve". El reconocimiento lo hace el servicio de voz del sistema; el permiso de
+  Internet existe solo para Gemini (§5).
 - **Lo que se crea por voz** se guarda con `source = Voice` (el asistente recibe el canal).
 
 ### Cómo responde a los problemas
@@ -269,7 +379,7 @@ sequenceDiagram
 
 El interruptor **Voz** de la pantalla desactiva las respuestas habladas (útil en lugares silenciosos).
 
-## 6. Plan de sincronización con Supabase
+## 7. Plan de sincronización con Supabase
 
 > Aún no implementado. El esquema local ya está preparado para esto.
 
@@ -349,15 +459,15 @@ periódicamente con conexión. Más adelante, Supabase Realtime puede disparar u
 
 Ninguna clave va en el repositorio. La URL y la *anon key* de Supabase (públicas por diseño, la
 protección real es RLS) se inyectarán en compilación desde secretos de CI o configuración local
-ignorada por git. La sesión del usuario se guarda en `SecureStorage`. Lo mismo aplicará a la clave
-de Gemini, que idealmente se usará a través de una función del servidor y no desde el teléfono.
+ignorada por git. La sesión del usuario se guarda en `SecureStorage`. La clave de Gemini ya vive
+ahí (§5); con un backend propio podrá pasar a una función del servidor para no estar en el teléfono.
 
 ### Limpieza
 
 Los borrados lógicos con más de 90 días podrán purgarse en el servidor cuando todos los
 dispositivos hayan sincronizado después de esa fecha.
 
-## 7. Decisiones de diseño
+## 8. Decisiones de diseño
 
 | Decisión | Por qué |
 |---|---|
@@ -367,18 +477,20 @@ dispositivos hayan sincronizado después de esa fecha.
 | Records de persistencia separados de las entidades | El dominio no lleva atributos de SQLite; las entidades protegen sus invariantes con setters privados y se reconstruyen con `Rehydrate`. |
 | `TimeProvider` inyectado | Pruebas deterministas de "hoy", "ayer" y zonas horarias. |
 | Historial append-only con copia del título | Responde "¿cuándo?" aunque la tarea cambie o desaparezca, y sincroniza sin conflictos. |
-| `IAssistant` en Core, implementación por reglas en la fase 0 | La UI ya conversa; Gemini será otra implementación del mismo puerto. |
+| Gemini como **intérprete** (`IUtteranceInterpreter`), no como asistente | El modelo solo traduce la frase a JSON; qué se guarda y cómo se responde sigue en Core, con pruebas y con las mismas reglas con o sin IA. |
+| Respaldo por reglas | Sin clave, sin red o sin cuota, Nido sigue entendiendo lo básico. |
+| Confirmar antes de guardar | La voz y el modelo se equivocan; nada se escribe sin que el usuario lo vea ("Entendí 3 tareas"). |
+| Clave en `SecureStorage`, pegada por el usuario | Ningún secreto en el repo, el CI ni el APK. |
 | `OrbRenderer` sin dependencias de MAUI | El dibujo se puede probar y capturar fuera de la app. |
 | Flujo de voz en Core, reconocimiento y síntesis como puertos | La lógica del turno se prueba sin dispositivo; la plataforma solo aporta E/S. |
 | `SpeechRecognizer` nativo en vez de un paquete | Resultados parciales y nivel de voz real para el orbe, sin dependencias extra. |
 | Central Package Management | Versiones de NuGet en un solo lugar (`Directory.Packages.props`). |
 
-## 8. Hoja de ruta
+## 9. Hoja de ruta
 
 | Fase | Alcance |
 |---|---|
 | **0** ✅ | Arquitectura, modelo de datos, pantallas con datos de demo, orbe, CI. |
-| **1** (esta) | Voz real: reconocimiento (Android SpeechRecognizer) y síntesis (TTS); permiso de micrófono. |
-| 2 | Gemini como `IAssistant`: intención estructurada, creación de tareas por voz. |
-| 3 | Sincronización con Supabase (este plan), autenticación y RLS. |
-| 4 | Recordatorios y notificaciones locales; widgets. |
+| **1** (esta) | Voz real: reconocimiento (Android SpeechRecognizer) y síntesis (TTS); permiso de micrófono. Gemini interpreta lo que dices (JSON estructurado) con respaldo por reglas; confirmación "Entendí N tareas"; registrar lo hecho ("ya compré aceite"); Ajustes con la clave en `SecureStorage`. |
+| 2 | Sincronización con Supabase (este plan), autenticación y RLS. |
+| 3 | Recordatorios y notificaciones locales; widgets. |

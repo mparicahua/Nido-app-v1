@@ -64,6 +64,23 @@ internal sealed class SqliteTaskRepository(NidoDatabase database) : ITaskReposit
         return [.. rows.Select(r => r.ToEntity())];
     }
 
+    public async Task<IReadOnlyList<TaskItem>> FindPendingByTitleAsync(string normalizedTerm, int limit, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(normalizedTerm);
+        var db = await database.GetConnectionAsync(cancellationToken);
+        var rows = await db.QueryAsync<TaskRecord>(
+            """
+            SELECT * FROM tasks
+            WHERE status = ? AND normalized_title LIKE ? ESCAPE '\' AND deleted_at IS NULL
+            ORDER BY created_at DESC
+            LIMIT ?;
+            """,
+            (int)TaskItemStatus.Pending,
+            RecordMapper.ToLikeContains(normalizedTerm),
+            limit);
+        return [.. rows.Select(r => r.ToEntity())];
+    }
+
     public async Task<IReadOnlyDictionary<Guid, (int Pending, int Total)>> CountByListAsync(CancellationToken cancellationToken = default)
     {
         var db = await database.GetConnectionAsync(cancellationToken);
@@ -105,6 +122,21 @@ internal sealed class SqliteTaskRepository(NidoDatabase database) : ITaskReposit
         await db.RunInTransactionAsync(connection =>
         {
             connection.Update(taskRecord);
+            connection.Insert(eventRecord);
+        });
+    }
+
+    public async Task AddWithEventAsync(TaskItem task, CompletionEvent completionEvent, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(task);
+        ArgumentNullException.ThrowIfNull(completionEvent);
+
+        var taskRecord = task.ToRecord();
+        var eventRecord = completionEvent.ToRecord();
+        var db = await database.GetConnectionAsync(cancellationToken);
+        await db.RunInTransactionAsync(connection =>
+        {
+            connection.Insert(taskRecord);
             connection.Insert(eventRecord);
         });
     }
