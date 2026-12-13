@@ -8,7 +8,7 @@ Nido recuerda lo que haces para poder responder preguntas como *"¿ya compré ac
 
 ![Estados del orbe de voz](docs/img/orbe-estados.png)
 
-## Estado: fase 1 (voz real)
+## Estado: fase 1 (voz real + Gemini)
 
 - Solución con Clean Architecture: `Core` (dominio y casos de uso), `Infrastructure` (SQLite),
   `App` (MAUI + MVVM) y `Tests` (xUnit).
@@ -19,14 +19,20 @@ Nido recuerda lo que haces para poder responder preguntas como *"¿ya compré ac
 - CI con GitHub Actions: pruebas + compilación del APK en cada push y pull request.
 - **Voz real**: reconocimiento nativo de Android con texto parcial y orbe animado por el nivel de
   tu voz; Nido responde en voz alta en español.
+- **Gemini** interpreta lo que dices (JSON estructurado: intención, tareas, consulta) y Nido
+  muestra "Entendí N tareas" para confirmar antes de guardar. "Ya compré aceite" registra lo hecho
+  hoy. Sin clave, Nido sigue funcionando con reglas locales.
+- **Ajustes**: la app puede traer una clave de Gemini incluida al compilar (secreto de CI) y puedes
+  reemplazarla pegando la tuya, que se guarda cifrada en el teléfono (`SecureStorage`). No hay
+  claves en el repo.
 
-Aún sin IA y sin sincronización: ver la [hoja de ruta](docs/arquitectura.md#8-hoja-de-ruta).
+Aún sin sincronización: ver la [hoja de ruta](docs/arquitectura.md#9-hoja-de-ruta).
 
 ## Arquitectura
 
 ```
 Nido.App  ──►  Nido.Core  ◄──  Nido.Infrastructure
- (MAUI)        (dominio)        (SQLite)
+ (MAUI)        (dominio)        (SQLite, Gemini)
 ```
 
 Detalles, tablas y plan de sincronización: **[docs/arquitectura.md](docs/arquitectura.md)**.
@@ -45,3 +51,15 @@ dotnet build src/Nido.App -f net10.0-android -t:Run   # app en emulador o dispos
 
 También puedes descargar el APK generado por CI desde la pestaña **Actions** (artefacto
 `nido-android-apk`).
+
+### Activar Gemini (opcional)
+
+- **En el APK del CI:** crea el secreto de repositorio `GEMINI_API_KEY` (Settings → Secrets and
+  variables → Actions). El CI lo incrusta como clave por defecto. Sin el secreto, compila igual.
+- **En local:** `export NIDO_GEMINI_API_KEY=…` antes de compilar.
+- **En la app:** toca el engranaje de **Hablar** o **Asistente** y pega tu clave en **Ajustes**
+  (se crea en [Google AI Studio](https://aistudio.google.com/apikey)). Queda cifrada en el
+  teléfono y tiene prioridad sobre la de compilación.
+
+Sin ninguna clave, Nido entiende las frases frecuentes con reglas locales. Una clave incrustada en
+el APK se puede extraer: restríngela a la API de Gemini en Google Cloud y no publiques el APK.

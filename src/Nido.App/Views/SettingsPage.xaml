@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="Nido.App.Views.SettingsPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:vm="clr-namespace:Nido.App.ViewModels"
+    Title="Ajustes"
+    x:DataType="vm:SettingsViewModel"
+    Shell.NavBarIsVisible="True"
+    Shell.TabBarIsVisible="False">
+
+    <ScrollView>
+        <VerticalStackLayout Padding="24,16,24,32" Spacing="16">
+            <VerticalStackLayout Spacing="4">
+                <Label Style="{StaticResource Eyebrow}" Text="Asistente" />
+                <Label Style="{StaticResource ScreenTitle}" Text="Gemini" />
+            </VerticalStackLayout>
+
+            <Label Style="{StaticResource Body}" Text="Con una clave de Gemini, Nido entiende frases libres: varias tareas a la vez, fechas como «el viernes» y la lista correcta. Sin clave sigue funcionando con reglas locales." />
+
+            <!-- Estado -->
+            <Border Style="{StaticResource Card}">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                    <Border
+                        BackgroundColor="{StaticResource TextMuted}"
+                        HeightRequest="12"
+                        StrokeShape="Ellipse"
+                        VerticalOptions="Center"
+                        WidthRequest="12">
+                        <Border.Triggers>
+                            <DataTrigger
+                                Binding="{Binding IsConfigured}"
+                                TargetType="Border"
+                                Value="True">
+                                <Setter Property="BackgroundColor" Value="{StaticResource Teal}" />
+                            </DataTrigger>
+                        </Border.Triggers>
+                    </Border>
+                    <Label
+                        Grid.Column="1"
+                        Style="{StaticResource Body}"
+                        Text="{Binding StatusText}"
+                        VerticalOptions="Center" />
+                </Grid>
+            </Border>
+
+            <!-- Pegar la clave -->
+            <Border Padding="16,4,6,4" Style="{StaticResource Card}">
+                <Grid ColumnDefinitions="*,Auto">
+                    <Entry
+                        IsPassword="True"
+                        IsSpellCheckEnabled="False"
+                        IsTextPredictionEnabled="False"
+                        Placeholder="Pega aquí tu clave de API"
+                        ReturnCommand="{Binding SaveKeyCommand}"
+                        ReturnType="Done"
+                        Text="{Binding KeyDraft}" />
+                    <Button
+                        Grid.Column="1"
+                        Command="{Binding SaveKeyCommand}"
+                        Text="Guardar" />
+                </Grid>
+            </Border>
+
+            <Label
+                IsVisible="{Binding HasError}"
+                Style="{StaticResource Caption}"
+                Text="{Binding ErrorText}"
+                TextColor="{StaticResource Danger}" />
+
+            <HorizontalStackLayout Spacing="8">
+                <Button
+                    Command="{Binding OpenApiKeyPageCommand}"
+                    Style="{StaticResource GhostButton}"
+                    Text="Obtener una clave" />
+                <Button
+                    Command="{Binding RemoveKeyCommand}"
+                    IsVisible="{Binding HasUserKey}"
+                    Style="{StaticResource GhostButton}"
+                    Text="Borrar mi clave" />
+            </HorizontalStackLayout>
+
+            <!-- Privacidad -->
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Style="{StaticResource SectionHeader}" Text="Privacidad" />
+                    <Label Style="{StaticResource Caption}" Text="• La clave que pegas se guarda cifrada en este teléfono (Android Keystore), no se incluye en respaldos y tiene prioridad sobre la que trae la app. Al borrarla se vuelve a usar la de la app, si hay." />
+                    <Label Style="{StaticResource Caption}" Text="• Con Gemini activo, cada frase que dices o escribes a Nido se envía a Google para interpretarla, junto con los nombres de tus listas y la fecha de hoy. Tus tareas e historial no salen del teléfono." />
+                    <Label Style="{StaticResource Caption}" Text="• Si Gemini no responde (sin conexión o sin cuota), Nido usa las reglas locales." />
+                </VerticalStackLayout>
+            </Border>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

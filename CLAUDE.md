@@ -29,6 +29,7 @@ Para validar sin Android, usa el proyecto de pruebas.
 ```
 src/Nido.Core            Dominio: entidades, casos de uso, puertos (interfaces). Sin paquetes NuGet.
 src/Nido.Infrastructure  SQLite (sqlite-net-pcl) detrás de los puertos de Core. Migraciones y seeder.
+                         Assistant/: intérprete con Gemini (REST + JSON estructurado, sin SDK).
 src/Nido.App             MAUI: Views (XAML), ViewModels (CommunityToolkit.Mvvm), Controls (orbe SkiaSharp),
                          voz (Platforms/Android/Voice: SpeechRecognizer nativo; Services/Voice: TTS).
 tests/Nido.Tests         xUnit: dominio, casos de uso (dobles en memoria) e integración con SQLite real.
@@ -96,23 +97,35 @@ documentación, mensajes de excepción y nombres de pruebas descriptivos en **es
   es error.
 - `SpeechRecognizer` solo se usa en el hilo principal (`MainThread.InvokeOnMainThreadAsync`).
 
+**Asistente**
+- `NidoAssistant` (Core) entiende con `IUtteranceInterpreter` (Gemini) y, si devuelve otro estado
+  que `Interpreted`, con `RuleBasedInterpreter`. El intérprete nunca lanza por fallos del servicio.
+- Gemini solo traduce la frase a `UtteranceInterpretation`: la lógica (qué guardar, qué responder)
+  vive en Core. Una intención nueva = valor en `AssistantIntent` + esquema en `GeminiProtocol` +
+  regla local + pruebas.
+- Tareas nuevas y cosas hechas **no se guardan desde el asistente**: se devuelven como
+  `TaskProposal`, se confirman en `ConfirmTasksPage` y se aplican con `ApplyTaskProposalUseCase`.
+- JSON con `JsonNode`/`JsonDocument` (nada de serialización por reflexión: el APK se recorta).
+
 **Pruebas**
 - Nombre: `Metodo_Escenario` o una frase que describa el comportamiento.
 - Casos de uso: con `InMemoryStore` (tests/Nido.Tests/Support). Repositorios: con
   `SqliteTestDatabase` (archivo temporal real y el mismo registro de DI que la app).
 - Reloj: `TestClock.Create()` (zona UTC−5 fija, 13/12/2026 10:00 local).
+- Gemini: `GeminiUtteranceInterpreter` con `StubHttpHandler` (nunca la API real ni una clave real);
+  el asistente con `FakeInterpreter`.
 - Toda regla de dominio o consulta nueva lleva su prueba.
 
 ## Lo que NO se hace (todavía)
 
-- **Sin claves ni secretos en el código ni en el repo** (Supabase, Gemini, keystores). Irán en
-  secretos de CI o configuración local ignorada por git.
-- Sin integración con Gemini: el asistente es `RuleBasedAssistant` (reglas locales) detrás de
-  `IAssistant`. Gemini será otra implementación del mismo puerto.
-- Sin sincronización todavía: el plan está en `docs/arquitectura.md` §6; respeta `is_dirty`,
+- **Sin claves ni secretos en el código ni en el repo** (Supabase, Gemini, keystores). La clave de
+  Gemini por defecto llega al compilar desde la variable `NIDO_GEMINI_API_KEY` (en CI, el secreto
+  `GEMINI_API_KEY`) como `AssemblyMetadata`; la del usuario (Ajustes, `SecureStorage`) tiene
+  prioridad. Sin la variable, todo compila y funciona con reglas locales.
+- Sin sincronización todavía: el plan está en `docs/arquitectura.md` §7; respeta `is_dirty`,
   `updated_at` y el borrado lógico para no romperlo.
-- Sin permiso de Internet en el manifiesto hasta que se use (llegará con la sincronización). El
-  micrófono (`RECORD_AUDIO`) ya se usa desde la fase 1.
+- Permisos del manifiesto: `RECORD_AUDIO` (voz) e `INTERNET` (solo para Gemini). No agregues
+  otros hasta que se usen.
 
 ## CI
 

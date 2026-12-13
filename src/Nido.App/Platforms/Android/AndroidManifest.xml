@@ -22,5 +22,7 @@
         </intent>
     </queries>
 
-    <!-- Sin INTERNET: el reconocimiento lo hace el servicio de voz del sistema, no la app. -->
+    <!-- Internet: solo para Gemini, y solo si el usuario guardó su clave en Ajustes. El
+         reconocimiento de voz lo hace el servicio del sistema, no la app. -->
+    <uses-permission android:name="android.permission.INTERNET" />
 </manifest>

@@ -63,6 +63,58 @@ public sealed class SqliteRepositoryTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task FindPendingByTitle_MatchesWithoutAccentsAndSkipsDoneAndDeleted()
+    {
+        var now = _db.Clock.GetUtcNow();
+        var aceite = TaskItem.Create(Guid.CreateVersion7(), "Aceite de oliva", now);
+        var hecho = TaskItem.Create(Guid.CreateVersion7(), "Aceite de coco", now);
+        var borrado = TaskItem.Create(Guid.CreateVersion7(), "Aceite de girasol", now);
+        var otro = TaskItem.Create(Guid.CreateVersion7(), "Café", now);
+        foreach (var task in new[] { aceite, hecho, borrado, otro })
+        {
+            await Tasks.AddAsync(task);
+        }
+
+        await Tasks.UpdateWithEventAsync(hecho, hecho.Complete(Guid.CreateVersion7(), now));
+        borrado.SoftDelete(now);
+        await Tasks.UpdateAsync(borrado);
+
+        var found = await Tasks.FindPendingByTitleAsync("aceite", 10);
+        Assert.Equal(aceite.Id, Assert.Single(found).Id);
+        Assert.Equal(otro.Id, Assert.Single(await Tasks.FindPendingByTitleAsync("cafe", 10)).Id);
+        Assert.Empty(await Tasks.FindPendingByTitleAsync("100%", 10));
+    }
+
+    [Fact]
+    public async Task AddWithEvent_InsertsTaskAndEventTogether()
+    {
+        var now = _db.Clock.GetUtcNow();
+        var luz = TaskItem.Create(Guid.CreateVersion7(), "Luz", now, source: EntitySource.Voice);
+        var evt = luz.Complete(Guid.CreateVersion7(), now, EntitySource.Voice);
+
+        await Tasks.AddWithEventAsync(luz, evt);
+
+        Assert.True((await Tasks.GetByIdAsync(luz.Id))!.IsDone);
+        Assert.Equal(evt.Id, Assert.Single(await History.GetForTaskAsync(luz.Id)).Id);
+    }
+
+    [Fact]
+    public async Task AddWithEvent_RollsBackTheTaskIfTheEventFails()
+    {
+        var now = _db.Clock.GetUtcNow();
+        var first = TaskItem.Create(Guid.CreateVersion7(), "Luz", now);
+        var evt = first.Complete(Guid.CreateVersion7(), now);
+        await Tasks.AddWithEventAsync(first, evt);
+
+        // Mismo id de evento: la segunda inserción falla y la tarea nueva no debe quedar.
+        var second = TaskItem.Create(Guid.CreateVersion7(), "Agua", now);
+        second.Complete(Guid.CreateVersion7(), now);
+        await Assert.ThrowsAnyAsync<Exception>(() => Tasks.AddWithEventAsync(second, evt));
+
+        Assert.Null(await Tasks.GetByIdAsync(second.Id));
+    }
+
+    [Fact]
     public async Task CompleteThroughUseCase_WritesTaskAndEventAtomically()
     {
         var task = TaskItem.Create(Guid.CreateVersion7(), "Aceite", _db.Clock.GetUtcNow());

@@ -14,17 +14,24 @@ public sealed partial class AssistantViewModel : ObservableObject
 {
     private readonly AppInitializer _initializer;
     private readonly IAssistant _assistant;
+    private readonly INavigationService _navigation;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<AssistantViewModel> _logger;
 
-    public AssistantViewModel(AppInitializer initializer, IAssistant assistant, TimeProvider timeProvider, ILogger<AssistantViewModel> logger)
+    public AssistantViewModel(
+        AppInitializer initializer,
+        IAssistant assistant,
+        INavigationService navigation,
+        TimeProvider timeProvider,
+        ILogger<AssistantViewModel> logger)
     {
         _initializer = initializer;
         _assistant = assistant;
+        _navigation = navigation;
         _timeProvider = timeProvider;
         _logger = logger;
 
-        Messages.Add(NidoSays("Hola, soy Nido. Puedo contarte cuándo hiciste algo, guardar cosas que quieras recordar y encontrarlas después."));
+        Messages.Add(NidoSays("Hola, soy Nido. Puedo agregar tareas, registrar lo que ya hiciste, contarte cuándo hiciste algo y guardar cosas que quieras recordar."));
         Messages.Add(NidoSays("Prueba con una de las sugerencias de abajo."));
     }
 
@@ -33,6 +40,8 @@ public sealed partial class AssistantViewModel : ObservableObject
     public IReadOnlyList<string> Suggestions { get; } =
     [
         "¿Ya compré aceite?",
+        "Agrega pan y leche a compras",
+        "Ya pagué la luz",
         "¿Dónde dejé las llaves?",
         "Recuerda que el wifi del depa es nido2026",
         "¿Cuál es la talla de zapatos de mamá?",
@@ -58,6 +67,9 @@ public sealed partial class AssistantViewModel : ObservableObject
     [RelayCommand]
     private Task UseSuggestionAsync(string suggestion) => IsThinking ? Task.CompletedTask : AskAsync(suggestion);
 
+    [RelayCommand]
+    private Task OpenSettingsAsync() => _navigation.GoToSettingsAsync();
+
     private async Task AskAsync(string text)
     {
         Messages.Add(new ChatMessage(text, true, Now()));
@@ -70,6 +82,12 @@ public sealed partial class AssistantViewModel : ObservableObject
             var reply = await _assistant.ReplyAsync(text);
             await Task.Delay(400); // pausa breve para que la respuesta no se sienta brusca
             Messages.Add(NidoSays(reply.Text));
+
+            if (reply.Proposal is { } proposal)
+            {
+                var saved = await _navigation.ReviewProposalAsync(proposal);
+                Messages.Add(NidoSays(saved?.Summary ?? "De acuerdo, no guardé nada."));
+            }
         }
         catch (Exception ex)
         {

@@ -57,10 +57,21 @@
     </ContentPage.Resources>
 
     <Grid RowDefinitions="Auto,*,Auto,Auto,Auto">
-        <VerticalStackLayout Padding="24,36,24,12" Spacing="4">
-            <Label Style="{StaticResource Eyebrow}" Text="Memoria" />
-            <Label Style="{StaticResource ScreenTitle}" Text="Asistente" />
-        </VerticalStackLayout>
+        <Grid Padding="24,36,24,12" ColumnDefinitions="*,Auto">
+            <VerticalStackLayout Spacing="4">
+                <Label Style="{StaticResource Eyebrow}" Text="Memoria" />
+                <Label Style="{StaticResource ScreenTitle}" Text="Asistente" />
+            </VerticalStackLayout>
+            <ImageButton
+                Grid.Column="1"
+                Padding="10"
+                Command="{Binding OpenSettingsCommand}"
+                HeightRequest="44"
+                SemanticProperties.Description="Ajustes"
+                Source="icon_settings.png"
+                VerticalOptions="Start"
+                WidthRequest="44" />
+        </Grid>
 
         <CollectionView
             Grid.Row="1"

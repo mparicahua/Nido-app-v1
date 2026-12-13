@@ -8,6 +8,8 @@ public partial class AppShell : Shell
     {
         InitializeComponent();
         Routing.RegisterRoute(Routes.ListDetail, typeof(ListDetailPage));
+        Routing.RegisterRoute(Routes.Settings, typeof(SettingsPage));
+        Routing.RegisterRoute(Routes.ConfirmTasks, typeof(ConfirmTasksPage));
     }
 }
 
@@ -15,4 +17,8 @@ public partial class AppShell : Shell
 public static class Routes
 {
     public const string ListDetail = "list-detail";
+
+    public const string Settings = "settings";
+
+    public const string ConfirmTasks = "confirm-tasks";
 }

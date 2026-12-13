@@ -55,10 +55,12 @@ internal sealed class FakeAssistant : IAssistant
 {
     public List<(string Message, Nido.Core.Entities.EntitySource Source)> Received { get; } = [];
 
+    public TaskProposal? NextProposal { get; set; }
+
     public Task<AssistantReply> ReplyAsync(string message, Nido.Core.Entities.EntitySource source = Nido.Core.Entities.EntitySource.Assistant, CancellationToken cancellationToken = default)
     {
         Received.Add((message, source));
-        return Task.FromResult(new AssistantReply($"Respuesta a: {message}", AssistantIntent.Unknown));
+        return Task.FromResult(new AssistantReply($"Respuesta a: {message}", AssistantIntent.Unknown, NextProposal));
     }
 }
 

@@ -1,5 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Nido.Core.Abstractions;
+using Nido.Infrastructure.Assistant;
 using Nido.Infrastructure.Persistence;
 using Nido.Infrastructure.Persistence.Repositories;
 using Nido.Infrastructure.Seeding;
@@ -8,8 +11,16 @@ namespace Nido.Infrastructure;
 
 public static class DependencyInjection
 {
-    /// <summary>Registra SQLite y los repositorios que implementan los puertos de Nido.Core.</summary>
-    public static IServiceCollection AddNidoInfrastructure(this IServiceCollection services, string databasePath)
+    /// <summary>
+    /// Registra SQLite, los repositorios y el intérprete con Gemini que implementan los puertos de Nido.Core.
+    /// </summary>
+    /// <remarks>
+    /// El intérprete necesita un <see cref="IApiKeyStore"/>, que registra la app (la clave vive en el teléfono).
+    /// </remarks>
+    public static IServiceCollection AddNidoInfrastructure(
+        this IServiceCollection services,
+        string databasePath,
+        Action<GeminiOptions>? configureGemini = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(databasePath);
 
@@ -20,6 +31,18 @@ public static class DependencyInjection
         services.AddSingleton<ITaskListRepository, SqliteTaskListRepository>();
         services.AddSingleton<ICompletionHistoryRepository, SqliteCompletionHistoryRepository>();
         services.AddSingleton<IMemoryNoteRepository, SqliteMemoryNoteRepository>();
+
+        var geminiOptions = new GeminiOptions();
+        configureGemini?.Invoke(geminiOptions);
+        services.AddSingleton(geminiOptions);
+
+        // Un único HttpClient para toda la vida de la app (reutiliza conexiones). El tiempo límite
+        // lo controla el intérprete por petición.
+        services.AddSingleton<IUtteranceInterpreter>(provider => new GeminiUtteranceInterpreter(
+            new HttpClient { Timeout = Timeout.InfiniteTimeSpan },
+            provider.GetRequiredService<IApiKeyStore>(),
+            provider.GetRequiredService<GeminiOptions>(),
+            provider.GetService<ILogger<GeminiUtteranceInterpreter>>() ?? NullLogger<GeminiUtteranceInterpreter>.Instance));
 
         services.AddSingleton<DemoDataSeeder>();
         return services;

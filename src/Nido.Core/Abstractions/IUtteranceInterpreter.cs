@@ -1,0 +1,69 @@
+namespace Nido.Core.Abstractions;
+
+/// <summary>Una tarea tal como la entendió el intérprete, antes de resolverla contra los datos.</summary>
+/// <param name="Title">Texto de la tarea ("Comprar pan") o, para <see cref="AssistantIntent.LogDone"/>, lo que se hizo ("aceite").</param>
+/// <param name="ListName">Lista mencionada ("compras"), si la hay.</param>
+/// <param name="DueDate">Fecha local de vencimiento, si se mencionó.</param>
+/// <param name="DueTime">Hora local, si se mencionó.</param>
+public sealed record InterpretedTask(string Title, string? ListName = null, DateOnly? DueDate = null, TimeOnly? DueTime = null);
+
+/// <summary>Salida estructurada del intérprete: intención, tareas y consulta.</summary>
+/// <param name="Query">Término para <see cref="AssistantIntent.AskHistory"/> o <see cref="AssistantIntent.RecallMemory"/> ("aceite", "llaves").</param>
+/// <param name="Memory">Texto a guardar para <see cref="AssistantIntent.SaveMemory"/>.</param>
+public sealed record UtteranceInterpretation(
+    AssistantIntent Intent,
+    IReadOnlyList<InterpretedTask> Tasks,
+    string? Query = null,
+    string? Memory = null)
+{
+    public static UtteranceInterpretation Unknown { get; } = new(AssistantIntent.Unknown, []);
+}
+
+/// <summary>Lo que el intérprete necesita saber para entender fechas y listas.</summary>
+/// <param name="Now">Momento actual.</param>
+/// <param name="TimeZone">Zona horaria del usuario (para "mañana", "el viernes").</param>
+/// <param name="ListNames">Listas existentes, para asignar las tareas a la correcta.</param>
+public sealed record InterpretationContext(DateTimeOffset Now, TimeZoneInfo TimeZone, IReadOnlyList<string> ListNames)
+{
+    public DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(Now, TimeZone).DateTime);
+}
+
+public enum InterpretationStatus
+{
+    /// <summary>La frase se interpretó.</summary>
+    Interpreted = 0,
+
+    /// <summary>No hay clave configurada: se usan las reglas locales.</summary>
+    NotConfigured = 1,
+
+    /// <summary>El servicio rechazó la clave.</summary>
+    InvalidKey = 2,
+
+    /// <summary>Sin conexión, tiempo agotado, error del servicio o respuesta inválida.</summary>
+    Unavailable = 3,
+}
+
+public sealed record InterpretationResult(InterpretationStatus Status, UtteranceInterpretation? Interpretation = null)
+{
+    public static InterpretationResult NotConfigured { get; } = new(InterpretationStatus.NotConfigured);
+
+    public static InterpretationResult InvalidKey { get; } = new(InterpretationStatus.InvalidKey);
+
+    public static InterpretationResult Unavailable { get; } = new(InterpretationStatus.Unavailable);
+
+    public static InterpretationResult Interpreted(UtteranceInterpretation interpretation) =>
+        new(InterpretationStatus.Interpreted, interpretation ?? throw new ArgumentNullException(nameof(interpretation)));
+}
+
+/// <summary>
+/// Convierte una frase en lenguaje natural en una intención estructurada.
+/// </summary>
+/// <remarks>
+/// La implementación con Gemini vive en Nido.Infrastructure. Si no puede responder (sin clave,
+/// sin red, error), devuelve un estado distinto de <see cref="InterpretationStatus.Interpreted"/>
+/// y el asistente usa las reglas locales: nunca lanza por fallos del servicio.
+/// </remarks>
+public interface IUtteranceInterpreter
+{
+    Task<InterpretationResult> InterpretAsync(string utterance, InterpretationContext context, CancellationToken cancellationToken = default);
+}

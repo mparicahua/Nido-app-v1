@@ -8,6 +8,7 @@ using Nido.Core.UseCases.Assistant;
 using Nido.Core.UseCases.History;
 using Nido.Core.UseCases.Lists;
 using Nido.Core.UseCases.Memories;
+using Nido.Core.UseCases.Settings;
 using Nido.Core.UseCases.Tasks;
 using Nido.Core.UseCases.Voice;
 using Nido.Infrastructure;
@@ -62,9 +63,11 @@ public static class MauiProgram
         services.AddTransient<SearchMemoriesUseCase>();
 
         services.AddTransient<VoiceTurnUseCase>();
+        services.AddTransient<ApplyTaskProposalUseCase>();
+        services.AddTransient<ManageApiKeyUseCase>();
 
-        // Asistente basado en reglas. Se reemplazará por la implementación con Gemini.
-        services.AddTransient<IAssistant, RuleBasedAssistant>();
+        // Entiende con Gemini (IUtteranceInterpreter, en Infrastructure) o con reglas locales si no hay clave.
+        services.AddTransient<IAssistant, NidoAssistant>();
         return services;
     }
 
@@ -73,6 +76,11 @@ public static class MauiProgram
         services.AddSingleton<AppInitializer>();
         services.AddSingleton<IDialogService, ShellDialogService>();
         services.AddSingleton<INavigationService, ShellNavigationService>();
+        services.AddSingleton(Launcher.Default);
+
+        // La clave de Gemini la pega el usuario en Ajustes y se guarda cifrada en el teléfono.
+        services.AddSingleton(SecureStorage.Default);
+        services.AddSingleton<IApiKeyStore, SecureApiKeyStore>();
 
         // Voz: reconocimiento nativo en Android; síntesis con TextToSpeech de MAUI.
 #if ANDROID
@@ -87,12 +95,16 @@ public static class MauiProgram
         services.AddTransient<ListsViewModel>();
         services.AddTransient<ListDetailViewModel>();
         services.AddTransient<AssistantViewModel>();
+        services.AddTransient<SettingsViewModel>();
+        services.AddTransient<ConfirmTasksViewModel>();
 
         services.AddTransient<TodayPage>();
         services.AddTransient<TalkPage>();
         services.AddTransient<ListsPage>();
         services.AddTransient<ListDetailPage>();
         services.AddTransient<AssistantPage>();
+        services.AddTransient<SettingsPage>();
+        services.AddTransient<ConfirmTasksPage>();
         return services;
     }
 }

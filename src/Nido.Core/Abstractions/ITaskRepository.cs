@@ -21,12 +21,24 @@ public interface ITaskRepository
     /// <summary>Tareas marcadas como hechas dentro del intervalo [from, to).</summary>
     Task<IReadOnlyList<TaskItem>> GetCompletedBetweenAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Tareas pendientes cuyo título normalizado contiene <paramref name="normalizedTerm"/>,
+    /// de la más reciente a la más antigua. Para "ya compré aceite" → la tarea "Aceite de oliva".
+    /// </summary>
+    Task<IReadOnlyList<TaskItem>> FindPendingByTitleAsync(string normalizedTerm, int limit, CancellationToken cancellationToken = default);
+
     /// <summary>Número de tareas por lista: (pendientes, total).</summary>
     Task<IReadOnlyDictionary<Guid, (int Pending, int Total)>> CountByListAsync(CancellationToken cancellationToken = default);
 
     Task AddAsync(TaskItem task, CancellationToken cancellationToken = default);
 
     Task UpdateAsync(TaskItem task, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Inserta una tarea nueva junto con su evento de historial en una sola transacción
+    /// (p. ej. algo que se registra directamente como hecho).
+    /// </summary>
+    Task AddWithEventAsync(TaskItem task, CompletionEvent completionEvent, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Guarda el nuevo estado de la tarea y su evento de historial en una sola transacción,

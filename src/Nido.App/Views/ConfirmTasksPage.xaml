@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="Nido.App.Views.ConfirmTasksPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:vm="clr-namespace:Nido.App.ViewModels"
+    Title="Confirmar"
+    x:DataType="vm:ConfirmTasksViewModel"
+    Shell.NavBarIsVisible="True"
+    Shell.TabBarIsVisible="False">
+
+    <Grid RowDefinitions="Auto,*,Auto">
+        <VerticalStackLayout Padding="24,16,24,8" Spacing="6">
+            <Label Style="{StaticResource Eyebrow}" Text="Nido entendió" />
+            <Label Style="{StaticResource ScreenTitle}" Text="{Binding Heading}" />
+            <Label Style="{StaticResource Caption}" Text="{Binding Subheading}" />
+        </VerticalStackLayout>
+
+        <CollectionView
+            Grid.Row="1"
+            ItemsSource="{Binding Items}"
+            SelectionMode="None">
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="vm:ProposedTaskViewModel">
+                    <Border
+                        Margin="16,4"
+                        Padding="6,6,16,6"
+                        Style="{StaticResource Card}">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="4">
+                            <CheckBox
+                                IsChecked="{Binding IsSelected}"
+                                SemanticProperties.Description="Incluir"
+                                VerticalOptions="Center" />
+                            <VerticalStackLayout
+                                Grid.Column="1"
+                                Spacing="0"
+                                VerticalOptions="Center">
+                                <Entry
+                                    IsEnabled="{Binding IsTitleEditable}"
+                                    IsSpellCheckEnabled="True"
+                                    MaxLength="200"
+                                    Text="{Binding Title}" />
+                                <Label
+                                    Margin="0,0,0,6"
+                                    IsVisible="{Binding HasDetail}"
+                                    Style="{StaticResource Caption}"
+                                    Text="{Binding Detail}" />
+                            </VerticalStackLayout>
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+
+        <Grid
+            Grid.Row="2"
+            Padding="16,8,16,20"
+            ColumnDefinitions="*,*"
+            ColumnSpacing="12">
+            <Button
+                Command="{Binding CancelCommand}"
+                Style="{StaticResource GhostButton}"
+                Text="Cancelar" />
+            <Button
+                Grid.Column="1"
+                Command="{Binding SaveCommand}"
+                Text="{Binding SaveText}" />
+        </Grid>
+    </Grid>
+</ContentPage>

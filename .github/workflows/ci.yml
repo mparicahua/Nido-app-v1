@@ -95,7 +95,12 @@ jobs:
           dotnet build src/Nido.App/Nido.App.csproj -t:InstallAndroidDependencies -f net10.0-android
           -p:AndroidSdkDirectory="$ANDROID_HOME" -p:AcceptAndroidSDKLicenses=True
 
+      # La clave de Gemini por defecto viene del secreto GEMINI_API_KEY (si existe) y se incrusta
+      # en el APK; GitHub la enmascara en los registros. Sin el secreto (o en PRs desde forks) se
+      # compila sin clave y la app usa reglas locales hasta que el usuario pegue una en Ajustes.
       - name: Compilar APK
+        env:
+          NIDO_GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: >
           dotnet publish src/Nido.App/Nido.App.csproj -c Release -f net10.0-android
           -p:AndroidSdkDirectory="$ANDROID_HOME" -p:AndroidPackageFormats=apk
