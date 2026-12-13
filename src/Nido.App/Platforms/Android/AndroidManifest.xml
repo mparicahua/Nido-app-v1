@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- allowBackup=false: los datos personales de Nido no se copian a respaldos en la nube de Android. -->
+    <application
+        android:allowBackup="false"
+        android:icon="@mipmap/appicon"
+        android:label="Nido"
+        android:roundIcon="@mipmap/appicon_round"
+        android:supportsRtl="true" />
+    <!-- Fase 0: sin red ni micrófono. RECORD_AUDIO e INTERNET llegarán con la voz y la sincronización. -->
+</manifest>
