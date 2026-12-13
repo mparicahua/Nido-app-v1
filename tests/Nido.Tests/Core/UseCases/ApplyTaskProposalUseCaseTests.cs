@@ -97,6 +97,41 @@ public class ApplyTaskProposalUseCaseTests
     [Fact]
     public void Summary_WhenNothingWasSaved() =>
         Assert.Equal("No guardé nada.", new ProposalResult(0, 0, 0).Summary);
+
+    [Fact]
+    public async Task CambiaTituloListaYFecha()
+    {
+        var compras = TaskList.Create(Guid.NewGuid(), "Compras", _clock.GetUtcNow());
+        _store.Lists.Add(compras);
+        var pan = TaskItem.Create(Guid.NewGuid(), "Pan", _clock.GetUtcNow().AddDays(-1));
+        _store.Tasks.Add(pan);
+        var due = TestClock.LocalAt(1, 9);
+
+        var result = await _apply.ExecuteAsync(
+            [new ProposedTask(ProposedTaskKind.Update, "Pan integral", pan.Id, compras.Id, "Compras", due, "Pan")],
+            EntitySource.Assistant);
+
+        Assert.Equal(new ProposalResult(0, 0, 0, Updated: 1), result);
+        Assert.Equal("Listo: cambié 1 tarea.", result.Summary);
+        Assert.Equal("Pan integral", pan.Title);
+        Assert.Equal(compras.Id, pan.ListId);
+        Assert.Equal(due, pan.DueAt);
+    }
+
+    [Fact]
+    public async Task BorraConBorradoLogico_YSaltaLoQueYaNoExiste()
+    {
+        var pan = TaskItem.Create(Guid.NewGuid(), "Pan", _clock.GetUtcNow());
+        _store.Tasks.Add(pan);
+
+        var result = await _apply.ExecuteAsync(
+            [new ProposedTask(ProposedTaskKind.Delete, "Pan", pan.Id), new ProposedTask(ProposedTaskKind.Delete, "Leche", Guid.NewGuid())],
+            EntitySource.Assistant);
+
+        Assert.Equal(new ProposalResult(0, 0, 1, Deleted: 1), result);
+        Assert.Equal("Listo: borré 1 tarea (1 ya no estaba pendiente).", result.Summary);
+        Assert.True(pan.IsDeleted);
+    }
 }
 
 public class ManageApiKeyUseCaseTests
@@ -164,40 +199,5 @@ public class ManageApiKeyUseCaseTests
 
         Assert.Equal(new ApiKeyStatus(ApiKeySource.User, "••••abQ9"), saved);
         Assert.Equal(new ApiKeyStatus(ApiKeySource.BuildDefault, "••••XyZ1"), removed);
-    }
-
-    [Fact]
-    public async Task CambiaTituloListaYFecha()
-    {
-        var compras = TaskList.Create(Guid.NewGuid(), "Compras", _clock.GetUtcNow());
-        _store.Lists.Add(compras);
-        var pan = TaskItem.Create(Guid.NewGuid(), "Pan", _clock.GetUtcNow().AddDays(-1));
-        _store.Tasks.Add(pan);
-        var due = TestClock.LocalAt(1, 9);
-
-        var result = await _apply.ExecuteAsync(
-            [new ProposedTask(ProposedTaskKind.Update, "Pan integral", pan.Id, compras.Id, "Compras", due, "Pan")],
-            EntitySource.Assistant);
-
-        Assert.Equal(new ProposalResult(0, 0, 0, Updated: 1), result);
-        Assert.Equal("Listo: cambié 1 tarea.", result.Summary);
-        Assert.Equal("Pan integral", pan.Title);
-        Assert.Equal(compras.Id, pan.ListId);
-        Assert.Equal(due, pan.DueAt);
-    }
-
-    [Fact]
-    public async Task BorraConBorradoLogico_YSaltaLoQueYaNoExiste()
-    {
-        var pan = TaskItem.Create(Guid.NewGuid(), "Pan", _clock.GetUtcNow());
-        _store.Tasks.Add(pan);
-
-        var result = await _apply.ExecuteAsync(
-            [new ProposedTask(ProposedTaskKind.Delete, "Pan", pan.Id), new ProposedTask(ProposedTaskKind.Delete, "Leche", Guid.NewGuid())],
-            EntitySource.Assistant);
-
-        Assert.Equal(new ProposalResult(0, 0, 1, Deleted: 1), result);
-        Assert.Equal("Listo: borré 1 tarea (1 ya no estaba pendiente).", result.Summary);
-        Assert.True(pan.IsDeleted);
     }
 }

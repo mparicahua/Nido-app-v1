@@ -45,18 +45,20 @@ public sealed class ReminderReceiver : BroadcastReceiver
             : PendingIntent.GetActivity(context, code, open, PendingIntentFlags.UpdateCurrent | PendingIntentFlags.Immutable);
 
         var text = listName is null ? "Es la hora de esta tarea" : $"Es la hora · {listName}";
-        var notification = new NotificationCompat.Builder(context, ChannelId)
-            .SetSmallIcon(Resource.Drawable.ic_recordatorio)
-            .SetContentTitle(title)
-            .SetContentText(text)
-            .SetCategory(NotificationCompat.CategoryReminder)
-            .SetPriority(NotificationCompat.PriorityHigh)
-            .SetColor(unchecked((int)0xFFEF6A3A))
-            .SetAutoCancel(true)
-            .SetContentIntent(tap)
-            .Build();
+        var builder = new NotificationCompat.Builder(context, ChannelId);
+        builder.SetSmallIcon(Resource.Drawable.ic_recordatorio);
+        builder.SetContentTitle(title);
+        builder.SetContentText(text);
+        builder.SetCategory(NotificationCompat.CategoryReminder);
+        builder.SetPriority(NotificationCompat.PriorityHigh);
+        builder.SetColor(unchecked((int)0xFFEF6A3A));
+        builder.SetAutoCancel(true);
+        builder.SetContentIntent(tap);
 
-        NotificationManagerCompat.From(context).Notify(code, notification);
+        if (builder.Build() is { } notification)
+        {
+            NotificationManagerCompat.From(context)?.Notify(code, notification);
+        }
     }
 
     private static void EnsureChannel(Context context)
