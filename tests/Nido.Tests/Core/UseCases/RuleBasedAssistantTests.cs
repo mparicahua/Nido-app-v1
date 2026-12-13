@@ -51,6 +51,14 @@ public class RuleBasedAssistantTests
     }
 
     [Fact]
+    public async Task SavedMemory_KeepsTheChannelItCameFrom()
+    {
+        await _assistant.ReplyAsync("Anota que el código del portón es 4821", EntitySource.Voice);
+
+        Assert.Equal(EntitySource.Voice, Assert.Single(_store.Notes).Source);
+    }
+
+    [Fact]
     public async Task RecallsAMemory()
     {
         _store.Notes.Add(MemoryNote.Create(Guid.NewGuid(), "Las llaves de repuesto están en el cajón azul", _clock.GetUtcNow()));

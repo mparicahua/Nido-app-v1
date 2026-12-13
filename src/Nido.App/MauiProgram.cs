@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Nido.App.Services;
+using Nido.App.Services.Voice;
 using Nido.App.ViewModels;
 using Nido.App.Views;
 using Nido.Core.Abstractions;
@@ -8,6 +9,7 @@ using Nido.Core.UseCases.History;
 using Nido.Core.UseCases.Lists;
 using Nido.Core.UseCases.Memories;
 using Nido.Core.UseCases.Tasks;
+using Nido.Core.UseCases.Voice;
 using Nido.Infrastructure;
 using Nido.Infrastructure.Persistence;
 using SkiaSharp.Views.Maui.Controls.Hosting;
@@ -59,7 +61,9 @@ public static class MauiProgram
         services.AddTransient<SaveMemoryUseCase>();
         services.AddTransient<SearchMemoriesUseCase>();
 
-        // Fase 0: asistente basado en reglas. Se reemplazará por la implementación con Gemini.
+        services.AddTransient<VoiceTurnUseCase>();
+
+        // Asistente basado en reglas. Se reemplazará por la implementación con Gemini.
         services.AddTransient<IAssistant, RuleBasedAssistant>();
         return services;
     }
@@ -69,6 +73,14 @@ public static class MauiProgram
         services.AddSingleton<AppInitializer>();
         services.AddSingleton<IDialogService, ShellDialogService>();
         services.AddSingleton<INavigationService, ShellNavigationService>();
+
+        // Voz: reconocimiento nativo en Android; síntesis con TextToSpeech de MAUI.
+#if ANDROID
+        services.AddSingleton<ISpeechInput, Nido.App.Voice.AndroidSpeechInput>();
+#else
+        services.AddSingleton<ISpeechInput, UnsupportedSpeechInput>();
+#endif
+        services.AddSingleton<ISpeechOutput, MauiSpeechOutput>();
 
         services.AddTransient<TodayViewModel>();
         services.AddTransient<TalkViewModel>();

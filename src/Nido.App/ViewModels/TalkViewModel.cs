@@ -4,34 +4,29 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Nido.App.Controls;
 using Nido.App.Services;
-using Nido.Core.Abstractions;
+using Nido.Core.UseCases.Voice;
 
 namespace Nido.App.ViewModels;
 
 public sealed record TranscriptLine(string Speaker, string Text, bool IsUser);
 
 /// <summary>
-/// Pantalla "Hablar con Nido". En la fase 0 la voz se simula: el orbe recorre sus estados
-/// (escuchar → pensar → hablar) y la respuesta sale del <see cref="IAssistant"/> local.
+/// Pantalla "Hablar con Nido": un turno de voz real (escuchar → pensar → responder en voz alta).
+/// El flujo vive en <see cref="VoiceTurnUseCase"/>; aquí solo se traduce a estado de la interfaz.
 /// </summary>
 public sealed partial class TalkViewModel(
     AppInitializer initializer,
-    IAssistant assistant,
+    VoiceTurnUseCase voiceTurn,
     ILogger<TalkViewModel> logger) : ObservableObject, IDisposable
 {
-    private static readonly string[] SimulatedUtterances =
-    [
-        "¿Ya compré aceite?",
-        "¿Dónde dejé las llaves de repuesto?",
-        "Recuerda que el código del portón es 4821",
-    ];
+    private const string IdleStatus = "Toca el orbe para hablar";
 
-    private int _nextUtterance;
-    private CancellationTokenSource? _session;
+    private CancellationTokenSource? _turn;
+    private bool _replyShown;
 
     public ObservableCollection<TranscriptLine> Transcript { get; } =
     [
-        new("Nido", "Hola. Toca el orbe o una sugerencia para empezar.", false),
+        new("Nido", "Hola. Toca el orbe y pregúntame algo, por ejemplo «¿ya compré aceite?».", false),
     ];
 
     public IReadOnlyList<string> Suggestions { get; } =
@@ -46,14 +41,27 @@ public sealed partial class TalkViewModel(
     public partial OrbState OrbState { get; set; } = OrbState.Idle;
 
     [ObservableProperty]
-    public partial string StatusText { get; set; } = "Toca el orbe para hablar";
+    public partial string StatusText { get; set; } = IdleStatus;
 
     [ObservableProperty]
     public partial double Level { get; set; }
 
+    /// <summary>Lo que se va reconociendo mientras el usuario habla.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPartialTranscript))]
+    public partial string PartialTranscript { get; set; } = string.Empty;
+
+    public bool HasPartialTranscript => PartialTranscript.Length > 0;
+
+    /// <summary>Si es <c>false</c>, Nido responde solo por escrito (útil en lugares silenciosos).</summary>
+    [ObservableProperty]
+    public partial bool SpeakReplies { get; set; } = true;
+
     public bool IsBusy => OrbState != OrbState.Idle;
 
-    [RelayCommand]
+    /// <summary>Tocar el orbe empieza a escuchar; tocarlo de nuevo detiene el turno.</summary>
+    /// <remarks>Admite ejecuciones concurrentes: la segunda pulsación debe llegar para cancelar la primera.</remarks>
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private Task ToggleListeningAsync()
     {
         if (IsBusy)
@@ -62,84 +70,150 @@ public sealed partial class TalkViewModel(
             return Task.CompletedTask;
         }
 
-        var utterance = SimulatedUtterances[_nextUtterance++ % SimulatedUtterances.Length];
-        return RunConversationAsync(utterance);
+        return RunTurnAsync((progress, ct) => voiceTurn.ListenAndReplyAsync(progress, SpeakReplies, ct));
     }
 
     [RelayCommand]
-    private Task AskSuggestionAsync(string suggestion) => IsBusy ? Task.CompletedTask : RunConversationAsync(suggestion);
+    private Task AskSuggestionAsync(string suggestion) =>
+        IsBusy
+            ? Task.CompletedTask
+            : RunTurnAsync((progress, ct) => voiceTurn.ReplyAsync(suggestion, progress, SpeakReplies, ct));
 
-    /// <summary>Detiene la simulación (p. ej. al salir de la pantalla).</summary>
+    /// <summary>Detiene el turno en curso (p. ej. al salir de la pantalla).</summary>
     public void Cancel()
     {
-        _session?.Cancel();
-        _session?.Dispose();
-        _session = null;
-        ResetToIdle();
+        _turn?.Cancel();
+        _turn?.Dispose();
+        _turn = null;
+        ApplyPhase(VoicePhase.Idle);
     }
 
     public void Dispose() => Cancel();
 
-    private async Task RunConversationAsync(string utterance)
+    private async Task RunTurnAsync(Func<IProgress<VoiceTurnUpdate>, CancellationToken, Task<VoiceTurnResult>> turn)
     {
-        _session = new CancellationTokenSource();
-        var ct = _session.Token;
+        var session = new CancellationTokenSource();
+        _turn = session;
+        _replyShown = false;
 
         try
         {
             await initializer.EnsureInitializedAsync();
 
-            OrbState = OrbState.Listening;
-            StatusText = "Escuchando…";
-            await SimulateLevelAsync(TimeSpan.FromSeconds(2.2), 0.85, ct);
-            Transcript.Add(new TranscriptLine("Tú", utterance, true));
-
-            OrbState = OrbState.Thinking;
-            StatusText = "Pensando…";
-            Level = 0;
-            var replyTask = assistant.ReplyAsync(utterance, ct);
-            await Task.WhenAll(replyTask, Task.Delay(TimeSpan.FromSeconds(1.2), ct));
-
-            OrbState = OrbState.Speaking;
-            StatusText = "Nido está respondiendo";
-            Transcript.Add(new TranscriptLine("Nido", replyTask.Result.Text, false));
-            await SimulateLevelAsync(TimeSpan.FromSeconds(2.4), 0.5, ct);
+            // Progress<T> captura el hilo de la interfaz: las actualizaciones llegan ahí.
+            // Los avances que lleguen tarde de un turno ya cancelado se descartan.
+            var progress = new Progress<VoiceTurnUpdate>(update =>
+            {
+                if (_turn == session)
+                {
+                    OnUpdate(update);
+                }
+            });
+            var result = await turn(progress, session.Token);
+            if (!_replyShown)
+            {
+                Transcript.Add(new TranscriptLine("Nido", result.ReplyText, false));
+            }
         }
         catch (OperationCanceledException)
         {
-            // El usuario tocó el orbe de nuevo o salió de la pantalla.
+            // El usuario tocó el orbe otra vez o salió de la pantalla.
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Falló la conversación simulada.");
+            logger.LogError(ex, "Falló el turno de voz.");
+            Transcript.Add(new TranscriptLine("Nido", "Uy, algo falló con la voz. Inténtalo de nuevo.", false));
         }
         finally
         {
-            if (!ct.IsCancellationRequested)
+            // Solo el turno vigente devuelve la pantalla al reposo (otro pudo empezar ya).
+            if (_turn == session)
             {
-                ResetToIdle();
+                _turn = null;
+                session.Dispose();
+                ApplyPhase(VoicePhase.Idle);
             }
         }
     }
 
-    /// <summary>Genera un nivel de audio ficticio con ruido suave mientras dura el estado.</summary>
-    private async Task SimulateLevelAsync(TimeSpan duration, double intensity, CancellationToken ct)
+    private void OnUpdate(VoiceTurnUpdate update)
     {
-        var end = DateTime.UtcNow + duration;
-        var phase = 0d;
-        while (DateTime.UtcNow < end)
+        switch (update.Phase)
         {
-            phase += 0.45;
-            var noise = (Math.Sin(phase) + Math.Sin(phase * 2.7) + Random.Shared.NextDouble()) / 3;
-            Level = Math.Clamp(Math.Abs(noise) * intensity, 0, 1);
-            await Task.Delay(50, ct);
+            case VoicePhase.Listening:
+                if (update.Level is { } level)
+                {
+                    Level = level;
+                }
+
+                if (update.Text is { } partial)
+                {
+                    PartialTranscript = partial;
+                }
+
+                break;
+
+            case VoicePhase.Thinking when update.Text is { } heard:
+                PartialTranscript = string.Empty;
+                Transcript.Add(new TranscriptLine("Tú", heard, true));
+                break;
+
+            case VoicePhase.Speaking when update.Text is { } reply:
+                Transcript.Add(new TranscriptLine("Nido", reply, false));
+                _replyShown = true;
+                _ = PulseWhileSpeakingAsync();
+                break;
+        }
+
+        if (PhaseToOrb(update.Phase) != OrbState)
+        {
+            ApplyPhase(update.Phase);
         }
     }
 
-    private void ResetToIdle()
+    private void ApplyPhase(VoicePhase phase)
     {
-        OrbState = OrbState.Idle;
-        StatusText = "Toca el orbe para hablar";
-        Level = 0;
+        OrbState = PhaseToOrb(phase);
+        StatusText = phase switch
+        {
+            VoicePhase.Listening => "Te escucho…",
+            VoicePhase.Thinking => "Pensando…",
+            VoicePhase.Speaking => "Nido está respondiendo",
+            _ => IdleStatus,
+        };
+
+        if (phase is VoicePhase.Idle or VoicePhase.Thinking)
+        {
+            Level = 0;
+        }
+
+        if (phase is VoicePhase.Idle)
+        {
+            PartialTranscript = string.Empty;
+        }
     }
+
+    /// <summary>
+    /// La síntesis de voz no informa volumen: mientras Nido habla, el orbe pulsa con una cadencia
+    /// parecida a la del habla.
+    /// </summary>
+    private async Task PulseWhileSpeakingAsync()
+    {
+        var phase = 0d;
+        while (OrbState == OrbState.Speaking)
+        {
+            phase += 0.5;
+            var syllables = Math.Abs(Math.Sin(phase)) * (0.6 + (0.4 * Math.Sin(phase * 0.37)));
+            Level = Math.Clamp(syllables * 0.6, 0, 1);
+            await Task.Delay(60);
+        }
+    }
+
+    private static OrbState PhaseToOrb(VoicePhase phase) => phase switch
+    {
+        VoicePhase.Listening => OrbState.Listening,
+        VoicePhase.Thinking => OrbState.Thinking,
+        VoicePhase.Speaking => OrbState.Speaking,
+        _ => OrbState.Idle,
+    };
 }

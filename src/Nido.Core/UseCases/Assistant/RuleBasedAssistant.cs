@@ -24,13 +24,13 @@ public sealed class RuleBasedAssistant(
 
     private static readonly string[] HistoryWords = ["ya", "cuando"];
 
-    public async Task<AssistantReply> ReplyAsync(string message, CancellationToken cancellationToken = default)
+    public async Task<AssistantReply> ReplyAsync(string message, EntitySource source = EntitySource.Assistant, CancellationToken cancellationToken = default)
     {
         var normalized = TextNormalizer.Normalize(message).TrimStart('¿', '¡');
 
         if (TryStripPrefix(message, normalized, out var memory))
         {
-            var note = await saveMemory.ExecuteAsync(memory, EntitySource.Assistant, cancellationToken);
+            var note = await saveMemory.ExecuteAsync(memory, source, cancellationToken);
             return new AssistantReply($"Anotado: «{note.Content}».", AssistantIntent.SaveMemory);
         }
 

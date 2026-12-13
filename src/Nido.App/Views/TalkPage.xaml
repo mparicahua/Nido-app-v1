@@ -29,11 +29,22 @@
                     <TapGestureRecognizer Command="{Binding ToggleListeningCommand}" />
                 </controls:OrbView.GestureRecognizers>
             </controls:OrbView>
-            <Label
-                Grid.Row="1"
-                HorizontalTextAlignment="Center"
-                Style="{StaticResource Caption}"
-                Text="{Binding StatusText}" />
+            <VerticalStackLayout Grid.Row="1" Spacing="6">
+                <Label
+                    HorizontalTextAlignment="Center"
+                    Style="{StaticResource Caption}"
+                    Text="{Binding StatusText}" />
+                <!-- Lo que se va reconociendo mientras el usuario habla -->
+                <Label
+                    FontAttributes="Italic"
+                    FontSize="17"
+                    HorizontalTextAlignment="Center"
+                    IsVisible="{Binding HasPartialTranscript}"
+                    LineBreakMode="TailTruncation"
+                    MaxLines="2"
+                    Text="{Binding PartialTranscript, StringFormat='«{0}»'}"
+                    TextColor="{StaticResource Teal}" />
+            </VerticalStackLayout>
         </Grid>
 
         <!-- Transcripción -->
@@ -91,16 +102,34 @@
             </HorizontalStackLayout>
         </ScrollView>
 
-        <!-- Micrófono -->
-        <Button
+        <!-- Micrófono y opción de respuesta hablada -->
+        <Grid
             Grid.Row="4"
             Margin="0,16,0,0"
-            Command="{Binding ToggleListeningCommand}"
-            CornerRadius="32"
-            HeightRequest="64"
-            HorizontalOptions="Center"
-            ImageSource="icon_mic.png"
-            SemanticProperties.Description="Hablar"
-            WidthRequest="64" />
+            ColumnDefinitions="*,Auto,*">
+            <Button
+                Grid.Column="1"
+                Command="{Binding ToggleListeningCommand}"
+                CornerRadius="32"
+                HeightRequest="64"
+                ImageSource="icon_mic.png"
+                SemanticProperties.Description="Hablar"
+                WidthRequest="64" />
+            <HorizontalStackLayout
+                Grid.Column="2"
+                HorizontalOptions="End"
+                Spacing="2"
+                VerticalOptions="Center">
+                <Label
+                    Style="{StaticResource Caption}"
+                    Text="Voz"
+                    VerticalOptions="Center" />
+                <Switch
+                    IsToggled="{Binding SpeakReplies}"
+                    OnColor="{StaticResource Amber}"
+                    SemanticProperties.Description="Responder en voz alta"
+                    ThumbColor="{StaticResource TextPrimary}" />
+            </HorizontalStackLayout>
+        </Grid>
     </Grid>
 </ContentPage>

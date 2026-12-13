@@ -1,3 +1,5 @@
+using Nido.Core.Entities;
+
 namespace Nido.Core.Abstractions;
 
 public enum AssistantIntent
@@ -21,5 +23,6 @@ public sealed record AssistantReply(string Text, AssistantIntent Intent);
 /// </remarks>
 public interface IAssistant
 {
-    Task<AssistantReply> ReplyAsync(string message, CancellationToken cancellationToken = default);
+    /// <param name="source">Canal por el que llegó el mensaje; se guarda en lo que el asistente cree.</param>
+    Task<AssistantReply> ReplyAsync(string message, EntitySource source = EntitySource.Assistant, CancellationToken cancellationToken = default);
 }

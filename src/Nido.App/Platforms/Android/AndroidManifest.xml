@@ -7,5 +7,20 @@
         android:label="Nido"
         android:roundIcon="@mipmap/appicon_round"
         android:supportsRtl="true" />
-    <!-- Fase 0: sin red ni micrófono. RECORD_AUDIO e INTERNET llegarán con la voz y la sincronización. -->
+
+    <!-- Fase 1: micrófono para hablar con Nido (se pide en tiempo de ejecución la primera vez). -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <!-- Android 11+ oculta otras apps salvo que se declaren: necesitamos ver el servicio de
+         reconocimiento de voz y el motor de síntesis de voz instalados. -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
+
+    <!-- Sin INTERNET: el reconocimiento lo hace el servicio de voz del sistema, no la app. -->
 </manifest>

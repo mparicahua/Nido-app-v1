@@ -29,7 +29,8 @@ Para validar sin Android, usa el proyecto de pruebas.
 ```
 src/Nido.Core            Dominio: entidades, casos de uso, puertos (interfaces). Sin paquetes NuGet.
 src/Nido.Infrastructure  SQLite (sqlite-net-pcl) detrás de los puertos de Core. Migraciones y seeder.
-src/Nido.App             MAUI: Views (XAML), ViewModels (CommunityToolkit.Mvvm), Controls (orbe SkiaSharp).
+src/Nido.App             MAUI: Views (XAML), ViewModels (CommunityToolkit.Mvvm), Controls (orbe SkiaSharp),
+                         voz (Platforms/Android/Voice: SpeechRecognizer nativo; Services/Voice: TTS).
 tests/Nido.Tests         xUnit: dominio, casos de uso (dobles en memoria) e integración con SQLite real.
 ```
 
@@ -87,6 +88,14 @@ documentación, mensajes de excepción y nombres de pruebas descriptivos en **es
 - Las páginas reciben su ViewModel por constructor y cargan datos en `OnAppearing`.
 - Los ViewModels esperan `AppInitializer.EnsureInitializedAsync()` antes de leer datos.
 
+**Voz**
+- El flujo de un turno vive en `VoiceTurnUseCase` (Core). La plataforma solo implementa
+  `ISpeechInput` / `ISpeechOutput`; no metas lógica de conversación en el ViewModel ni en Android.
+- El código de Android va en `Platforms/Android` (solo compila para Android). Si usas una API más
+  nueva que la mínima (API 24), protégela con `OperatingSystem.IsAndroidVersionAtLeast(n)`: CA1416
+  es error.
+- `SpeechRecognizer` solo se usa en el hilo principal (`MainThread.InvokeOnMainThreadAsync`).
+
 **Pruebas**
 - Nombre: `Metodo_Escenario` o una frase que describa el comportamiento.
 - Casos de uso: con `InMemoryStore` (tests/Nido.Tests/Support). Repositorios: con
@@ -100,9 +109,10 @@ documentación, mensajes de excepción y nombres de pruebas descriptivos en **es
   secretos de CI o configuración local ignorada por git.
 - Sin integración con Gemini: el asistente es `RuleBasedAssistant` (reglas locales) detrás de
   `IAssistant`. Gemini será otra implementación del mismo puerto.
-- Sin sincronización todavía: el plan está en `docs/arquitectura.md` §5; respeta `is_dirty`,
+- Sin sincronización todavía: el plan está en `docs/arquitectura.md` §6; respeta `is_dirty`,
   `updated_at` y el borrado lógico para no romperlo.
-- Sin permisos de micrófono/red en el manifiesto hasta que se usen.
+- Sin permiso de Internet en el manifiesto hasta que se use (llegará con la sincronización). El
+  micrófono (`RECORD_AUDIO`) ya se usa desde la fase 1.
 
 ## CI
 

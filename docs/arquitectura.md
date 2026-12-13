@@ -1,15 +1,17 @@
 # Arquitectura de Nido
 
 Nido es una app personal de tareas y memoria por voz. Este documento describe cómo está construida
-(fase 0), el modelo de datos local y el plan para sincronizar con Supabase más adelante.
+(fases 0 y 1), el modelo de datos local, la conversación por voz y el plan para sincronizar con
+Supabase más adelante.
 
 - [1. Capas](#1-capas)
 - [2. Proyectos](#2-proyectos)
 - [3. Modelo de datos](#3-modelo-de-datos)
 - [4. El historial: "¿ya compré aceite?"](#4-el-historial-ya-compré-aceite)
-- [5. Plan de sincronización con Supabase](#5-plan-de-sincronización-con-supabase)
-- [6. Decisiones de diseño](#6-decisiones-de-diseño)
-- [7. Hoja de ruta](#7-hoja-de-ruta)
+- [5. Voz](#5-voz)
+- [6. Plan de sincronización con Supabase](#6-plan-de-sincronización-con-supabase)
+- [7. Decisiones de diseño](#7-decisiones-de-diseño)
+- [8. Hoja de ruta](#8-hoja-de-ruta)
 
 ---
 
@@ -34,10 +36,13 @@ flowchart LR
 | **App** | Core, Infrastructure (solo para registrar DI) | Detalles de SQL |
 
 - **Core** define *qué* hace Nido: entidades con sus reglas, casos de uso y las interfaces
-  (puertos) que necesita: `ITaskRepository`, `ICompletionHistoryRepository`, `IAssistant`…
+  (puertos) que necesita: `ITaskRepository`, `ICompletionHistoryRepository`, `IAssistant`,
+  `ISpeechInput`, `ISpeechOutput`…
 - **Infrastructure** define *cómo*: implementa los puertos con SQLite. Más adelante aquí vivirán
   el cliente de Supabase y el de Gemini.
 - **App** es la presentación: páginas XAML, ViewModels (CommunityToolkit.Mvvm) y el orbe animado.
+  También implementa los puertos que dependen del dispositivo: el reconocimiento de voz nativo de
+  Android (`Platforms/Android/Voice`) y la síntesis de voz.
   Los ViewModels solo hablan con casos de uso, nunca con repositorios ni SQL.
 
 El tiempo se inyecta como `TimeProvider` (BCL) en todos los casos de uso, por lo que las pruebas
@@ -50,8 +55,8 @@ máquina.
 src/
   Nido.Core/
     Entities/          Entity (base), TaskItem, TaskList, CompletionEvent, MemoryNote
-    Abstractions/      Puertos: repositorios e IAssistant
-    UseCases/          Tasks/ Lists/ History/ Memories/ Assistant/
+    Abstractions/      Puertos: repositorios, IAssistant, ISpeechInput, ISpeechOutput
+    UseCases/          Tasks/ Lists/ History/ Memories/ Assistant/ Voice/
     Common/            TextNormalizer, IdGenerator (UUID v7), RelativeTime, QuestionTermExtractor
   Nido.Infrastructure/
     Persistence/       NidoDatabase, RecordMapper
@@ -64,17 +69,20 @@ src/
     Views/             TodayPage, TalkPage, ListsPage, ListDetailPage, AssistantPage, TaskRowView
     ViewModels/        Un ViewModel por pantalla + modelos de fila
     Controls/          OrbView (SKCanvasView) y OrbRenderer (dibujo puro con SkiaSharp)
-    Services/          AppInitializer, IDialogService
+    Services/          AppInitializer, IDialogService, INavigationService
+      Voice/           MauiSpeechOutput (TTS), UnsupportedSpeechInput
+    Platforms/Android/
+      Voice/           AndroidSpeechInput + SpeechListener (SpeechRecognizer nativo)
 tests/
   Nido.Tests/          Pruebas de dominio, casos de uso (dobles en memoria) e integración con SQLite real
 ```
 
-### Pantallas de la fase 0
+### Pantallas
 
 | Pantalla | Qué muestra | Datos |
 |---|---|---|
 | **Hoy** | Saludo, progreso del día y tareas agrupadas (atrasadas, para hoy, cuando puedas, hechas hoy) | SQLite (datos de demo) |
-| **Hablar** | Orbe animado con 4 estados, transcripción y sugerencias | Voz simulada; respuesta real del `IAssistant` local |
+| **Hablar** | Orbe animado con 4 estados, texto parcial mientras hablas, transcripción, sugerencias y opción de respuesta hablada | **Voz real** (fase 1): reconocimiento nativo de Android y síntesis de voz; respuesta del `IAssistant` local |
 | **Listas** | Tarjetas por lista con avance; detalle con alta de elementos | SQLite |
 | **Asistente** | Chat escrito con Nido | `RuleBasedAssistant` (sin IA) |
 
@@ -116,7 +124,7 @@ Los enums se guardan como `INTEGER` con valores explícitos en C# (nunca se reor
 | Columna | Tipo | Descripción |
 |---|---|---|
 | `id`, `created_at`, `updated_at`, `deleted_at`, `is_dirty` | | Comunes |
-| `list_id` | TEXT NULL | Lista a la que pertenece (sin FK en SQLite, ver §5). |
+| `list_id` | TEXT NULL | Lista a la que pertenece (sin FK en SQLite, ver §6). |
 | `title` | TEXT | Texto visible (máx. 200). |
 | `normalized_title` | TEXT | Minúsculas, sin tildes (conserva la ñ), espacios colapsados. Para búsquedas. |
 | `notes` | TEXT NULL | Notas libres. |
@@ -203,7 +211,65 @@ Completar o reabrir escribe la tarea y su evento en **una sola transacción**
 Con Gemini, el modelo devolverá intención y término estructurados; la heurística queda como
 respaldo sin conexión.
 
-## 5. Plan de sincronización con Supabase
+## 5. Voz
+
+Fase 1: Nido escucha y responde en voz alta.
+
+```mermaid
+sequenceDiagram
+    actor U as Usuario
+    participant VM as TalkViewModel
+    participant UC as VoiceTurnUseCase
+    participant In as ISpeechInput (AndroidSpeechInput)
+    participant A as IAssistant
+    participant Out as ISpeechOutput (MauiSpeechOutput)
+    U->>VM: toca el orbe
+    VM->>UC: ListenAndReplyAsync(progress)
+    UC->>In: IsAvailable · EnsurePermissionAsync
+    UC->>In: ListenAsync
+    In-->>VM: Listening (nivel de voz, texto parcial)
+    In-->>UC: "¿ya compré aceite?"
+    UC-->>VM: Thinking
+    UC->>A: ReplyAsync(texto, Voice)
+    A-->>UC: respuesta
+    UC-->>VM: Speaking
+    UC->>Out: SpeakAsync(respuesta)
+    UC-->>VM: Idle
+```
+
+### Diseño
+
+- **El flujo está en Core** (`VoiceTurnUseCase`) y depende solo de puertos. Así se prueba sin
+  dispositivo: fases en orden, permiso denegado, silencio, errores del reconocedor, cancelación.
+- **Reconocimiento**: `AndroidSpeechInput` usa `android.speech.SpeechRecognizer` directamente, y no
+  un paquete de terceros, porque así se obtienen:
+  - resultados **parciales** (el texto aparece mientras hablas);
+  - el **nivel de la voz** (`onRmsChanged`, de −2 a 10 dB normalizado a 0–1), que anima el orbe en
+    tiempo real.
+  El reconocedor se crea, usa y destruye en el hilo principal, como exige Android. Idioma: el
+  español del teléfono (p. ej. `es-PE`) o `es-419` si el teléfono no está en español.
+- **Síntesis**: `MauiSpeechOutput` usa `TextToSpeech` de MAUI y elige una voz en español: primero la
+  del país del teléfono, luego PE, US, MX, CO, ES. La síntesis no informa volumen, así que el orbe
+  pulsa con una cadencia parecida a la del habla mientras Nido responde.
+- **Permisos**: `RECORD_AUDIO` en el manifiesto y petición en tiempo de ejecución la primera vez.
+  En `<queries>` se declaran los servicios de reconocimiento y de síntesis: desde Android 11, sin
+  eso la app no los "ve". La app sigue **sin permiso de Internet**: el reconocimiento lo hace el
+  servicio de voz del sistema.
+- **Lo que se crea por voz** se guarda con `source = Voice` (el asistente recibe el canal).
+
+### Cómo responde a los problemas
+
+| Situación | Qué ve el usuario | ¿Se dice en voz alta? |
+|---|---|---|
+| Silencio o no se entendió | "No te entendí bien. ¿Me lo repites?" | Sí |
+| Permiso de micrófono denegado | Cómo concederlo en los ajustes | No |
+| Sin reconocedor o sin español | Que el teléfono no tiene reconocimiento disponible | No |
+| Error del servicio (red, ocupado…) | "No pude escucharte…" | No |
+| Tocar el orbe mientras escucha o habla | Se cancela el turno | — |
+
+El interruptor **Voz** de la pantalla desactiva las respuestas habladas (útil en lugares silenciosos).
+
+## 6. Plan de sincronización con Supabase
 
 > Aún no implementado. El esquema local ya está preparado para esto.
 
@@ -291,7 +357,7 @@ de Gemini, que idealmente se usará a través de una función del servidor y no 
 Los borrados lógicos con más de 90 días podrán purgarse en el servidor cuando todos los
 dispositivos hayan sincronizado después de esa fecha.
 
-## 6. Decisiones de diseño
+## 7. Decisiones de diseño
 
 | Decisión | Por qué |
 |---|---|
@@ -303,14 +369,16 @@ dispositivos hayan sincronizado después de esa fecha.
 | Historial append-only con copia del título | Responde "¿cuándo?" aunque la tarea cambie o desaparezca, y sincroniza sin conflictos. |
 | `IAssistant` en Core, implementación por reglas en la fase 0 | La UI ya conversa; Gemini será otra implementación del mismo puerto. |
 | `OrbRenderer` sin dependencias de MAUI | El dibujo se puede probar y capturar fuera de la app. |
+| Flujo de voz en Core, reconocimiento y síntesis como puertos | La lógica del turno se prueba sin dispositivo; la plataforma solo aporta E/S. |
+| `SpeechRecognizer` nativo en vez de un paquete | Resultados parciales y nivel de voz real para el orbe, sin dependencias extra. |
 | Central Package Management | Versiones de NuGet en un solo lugar (`Directory.Packages.props`). |
 
-## 7. Hoja de ruta
+## 8. Hoja de ruta
 
 | Fase | Alcance |
 |---|---|
-| **0** (esta) | Arquitectura, modelo de datos, pantallas con datos de demo, orbe, CI. |
-| 1 | Voz real: reconocimiento (Android SpeechRecognizer) y síntesis (TTS); permiso de micrófono. |
+| **0** ✅ | Arquitectura, modelo de datos, pantallas con datos de demo, orbe, CI. |
+| **1** (esta) | Voz real: reconocimiento (Android SpeechRecognizer) y síntesis (TTS); permiso de micrófono. |
 | 2 | Gemini como `IAssistant`: intención estructurada, creación de tareas por voz. |
 | 3 | Sincronización con Supabase (este plan), autenticación y RLS. |
 | 4 | Recordatorios y notificaciones locales; widgets. |
