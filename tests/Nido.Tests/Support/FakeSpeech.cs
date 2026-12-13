@@ -42,9 +42,17 @@ internal sealed class FakeSpeechOutput : ISpeechOutput
 {
     public List<string> Spoken { get; } = [];
 
+    /// <summary>Si se asigna, SpeakAsync lanza este error (simula un motor de síntesis que falla).</summary>
+    public Exception? FailWith { get; set; }
+
     public Task SpeakAsync(string text, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        if (FailWith is not null)
+        {
+            throw FailWith;
+        }
+
         Spoken.Add(text);
         return Task.CompletedTask;
     }

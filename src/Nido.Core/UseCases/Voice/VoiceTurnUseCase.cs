@@ -33,7 +33,17 @@ public enum VoiceTurnOutcome
 /// <param name="ReplyText">Lo que Nido responde (o la explicación del problema).</param>
 /// <param name="WasSpoken">Si la respuesta se leyó en voz alta.</param>
 /// <param name="Proposal">Tareas o cosas hechas que el usuario debe confirmar antes de guardarse.</param>
-public sealed record VoiceTurnResult(VoiceTurnOutcome Outcome, string? UserText, string ReplyText, bool WasSpoken, TaskProposal? Proposal = null);
+/// <param name="SpeechOutputError">
+/// Si la respuesta debía leerse en voz alta y la síntesis falló: el error, para mostrarlo. La respuesta
+/// igual se entrega por escrito, porque leerla en voz alta es un extra y no debe tumbar el turno.
+/// </param>
+public sealed record VoiceTurnResult(
+    VoiceTurnOutcome Outcome,
+    string? UserText,
+    string ReplyText,
+    bool WasSpoken,
+    TaskProposal? Proposal = null,
+    Exception? SpeechOutputError = null);
 
 /// <summary>
 /// Un turno de conversación por voz: escuchar → entender → responder en voz alta.
@@ -112,25 +122,44 @@ public sealed class VoiceTurnUseCase(ISpeechInput speechInput, ISpeechOutput spe
         progress?.Report(new VoiceTurnUpdate(VoicePhase.Thinking, utterance));
         var reply = await assistant.ReplyAsync(utterance, EntitySource.Voice, cancellationToken);
 
-        if (speakReply)
-        {
-            progress?.Report(new VoiceTurnUpdate(VoicePhase.Speaking, reply.Text));
-            await speechOutput.SpeakAsync(reply.Text, cancellationToken);
-        }
+        var speech = speakReply
+            ? await SpeakAsync(reply.Text, progress, cancellationToken)
+            : SpeechAttempt.Skipped;
 
-        return new VoiceTurnResult(VoiceTurnOutcome.Answered, utterance, reply.Text, speakReply, reply.Proposal);
+        return new VoiceTurnResult(VoiceTurnOutcome.Answered, utterance, reply.Text, speech.WasSpoken, reply.Proposal, speech.Error);
     }
 
     /// <summary>Si no se entendió, se pide repetir también en voz alta: es lo natural en una conversación.</summary>
     private async Task<VoiceTurnResult> SpeakProblemAsync(IProgress<VoiceTurnUpdate>? progress, bool speakReply, CancellationToken cancellationToken)
     {
-        if (speakReply)
-        {
-            progress?.Report(new VoiceTurnUpdate(VoicePhase.Speaking, NotUnderstoodReply));
-            await speechOutput.SpeakAsync(NotUnderstoodReply, cancellationToken);
-        }
+        var speech = speakReply
+            ? await SpeakAsync(NotUnderstoodReply, progress, cancellationToken)
+            : SpeechAttempt.Skipped;
 
-        return new VoiceTurnResult(VoiceTurnOutcome.NotUnderstood, null, NotUnderstoodReply, speakReply);
+        return new VoiceTurnResult(VoiceTurnOutcome.NotUnderstood, null, NotUnderstoodReply, speech.WasSpoken, SpeechOutputError: speech.Error);
+    }
+
+    /// <summary>
+    /// Lee el texto en voz alta. Si la síntesis falla, el turno sigue: la respuesta ya se mostró por
+    /// escrito y el error se devuelve para que la pantalla lo explique. Cancelar sí corta el turno.
+    /// </summary>
+    private async Task<SpeechAttempt> SpeakAsync(string text, IProgress<VoiceTurnUpdate>? progress, CancellationToken cancellationToken)
+    {
+        progress?.Report(new VoiceTurnUpdate(VoicePhase.Speaking, text));
+        try
+        {
+            await speechOutput.SpeakAsync(text, cancellationToken);
+            return new SpeechAttempt(WasSpoken: true, Error: null);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return new SpeechAttempt(WasSpoken: false, Error: ex);
+        }
+    }
+
+    private readonly record struct SpeechAttempt(bool WasSpoken, Exception? Error)
+    {
+        public static SpeechAttempt Skipped => new(WasSpoken: false, Error: null);
     }
 
     private static VoiceTurnResult Problem(VoiceTurnOutcome outcome, string reply) => new(outcome, null, reply, WasSpoken: false);

@@ -1,9 +1,10 @@
+using Microsoft.Extensions.Logging;
 using Nido.Core.Abstractions;
 
 namespace Nido.App.Services.Voice;
 
 /// <summary>Síntesis de voz con <see cref="TextToSpeech"/> de MAUI, eligiendo una voz en español.</summary>
-public sealed class MauiSpeechOutput : ISpeechOutput
+public sealed class MauiSpeechOutput(ILogger<MauiSpeechOutput> logger) : ISpeechOutput
 {
     /// <summary>Orden de preferencia si no hay voz para el país del teléfono.</summary>
     private static readonly string[] PreferredCountries = ["PE", "US", "MX", "CO", "ES"];
@@ -23,8 +24,28 @@ public sealed class MauiSpeechOutput : ISpeechOutput
         await TextToSpeech.Default.SpeakAsync(text, options, cancellationToken);
     }
 
-    /// <summary>Voz en español del país del teléfono si existe; si no, la primera preferida disponible.</summary>
-    private static async Task<Locale?> FindSpanishLocaleAsync()
+    /// <summary>
+    /// Voz en español del país del teléfono si existe; si no, la primera preferida disponible.
+    /// </summary>
+    /// <remarks>
+    /// Si el motor no puede listar sus voces, se usa la voz por defecto (<c>null</c>). Sin esto, el
+    /// error quedaba guardado en <see cref="_spanishLocale"/> y todas las respuestas en voz alta
+    /// fallaban hasta cerrar la app.
+    /// </remarks>
+    private async Task<Locale?> FindSpanishLocaleAsync()
+    {
+        try
+        {
+            return await FindSpanishLocaleCoreAsync();
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "No se pudieron listar las voces del motor de síntesis; se usa la voz por defecto.");
+            return null;
+        }
+    }
+
+    private static async Task<Locale?> FindSpanishLocaleCoreAsync()
     {
         var spanish = (await TextToSpeech.Default.GetLocalesAsync())
             .Where(l => string.Equals(l.Language, "es", StringComparison.OrdinalIgnoreCase))

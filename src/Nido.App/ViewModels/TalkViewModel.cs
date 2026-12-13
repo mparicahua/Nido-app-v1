@@ -144,6 +144,12 @@ public sealed partial class TalkViewModel(
                 Transcript.Add(new TranscriptLine("Nido", result.ReplyText, false));
             }
 
+            if (result.SpeechOutputError is { } speechError)
+            {
+                logger.LogWarning(speechError, "No se pudo leer la respuesta en voz alta.");
+                Transcript.Add(new TranscriptLine("Nido", $"No pude leerte la respuesta en voz alta. Detalle: {Describe(speechError)}", false));
+            }
+
             return result;
         }
         catch (OperationCanceledException)
@@ -153,8 +159,9 @@ public sealed partial class TalkViewModel(
         }
         catch (Exception ex)
         {
+            // OrbState aún muestra la última fase alcanzada: dice en qué paso falló.
             logger.LogError(ex, "Falló el turno de voz.");
-            Transcript.Add(new TranscriptLine("Nido", "Uy, algo falló con la voz. Inténtalo de nuevo.", false));
+            Transcript.Add(new TranscriptLine("Nido", $"Uy, algo falló con la voz {StepName(OrbState)}. Detalle: {Describe(ex)}", false));
             return null;
         }
         finally
@@ -240,6 +247,25 @@ public sealed partial class TalkViewModel(
             Level = Math.Clamp(syllables * 0.6, 0, 1);
             await Task.Delay(60);
         }
+    }
+
+    /// <summary>En qué paso del turno iba Nido, para el mensaje de error.</summary>
+    private static string StepName(OrbState state) => state switch
+    {
+        OrbState.Listening => "al escucharte",
+        OrbState.Thinking => "al pensar la respuesta",
+        OrbState.Speaking => "al leerte la respuesta",
+        _ => "al empezar a escuchar",
+    };
+
+    /// <summary>
+    /// El error real, en una línea. Nido es una app personal: ver el tipo y el mensaje en pantalla
+    /// ayuda a diagnosticar en el celular sin conectar el depurador.
+    /// </summary>
+    private static string Describe(Exception ex)
+    {
+        var inner = ex is AggregateException { InnerException: { } first } ? first : ex;
+        return $"{inner.GetType().Name}: {inner.Message}";
     }
 
     private static OrbState PhaseToOrb(VoicePhase phase) => phase switch
