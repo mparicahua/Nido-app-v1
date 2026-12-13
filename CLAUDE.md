@@ -115,6 +115,10 @@ documentación, mensajes de excepción y nombres de pruebas descriptivos en **es
 - Tareas nuevas y cosas hechas **no se guardan desde el asistente**: se devuelven como
   `TaskProposal`, se confirman en `ConfirmTasksPage` y se aplican con `ApplyTaskProposalUseCase`.
 - JSON con `JsonNode`/`JsonDocument` (nada de serialización por reflexión: el APK se recorta).
+- **Un solo cerebro**: el chat y la voz usan el mismo `IAssistant`. La voz solo convierte voz↔texto
+  (`VoiceTurnUseCase`). `ConversationMemory` (Core, singleton) guarda las últimas frases para que
+  Gemini entienda referencias («bórrala», «la de ayer»); `ConversationService` (App, singleton)
+  guarda los mensajes que muestran las dos pantallas. No crees otra lista de mensajes por pantalla.
 
 **Pruebas**
 - Nombre: `Metodo_Escenario` o una frase que describa el comportamiento.

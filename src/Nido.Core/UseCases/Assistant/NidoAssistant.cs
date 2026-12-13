@@ -25,6 +25,7 @@ public sealed class NidoAssistant(
     AskLastCompletionUseCase askLastCompletion,
     SaveMemoryUseCase saveMemory,
     SearchMemoriesUseCase searchMemories,
+    ConversationMemory conversation,
     TimeProvider timeProvider) : IAssistant
 {
     public const string HelpReply =
@@ -47,7 +48,11 @@ public sealed class NidoAssistant(
         ArgumentException.ThrowIfNullOrWhiteSpace(message);
 
         var allLists = await lists.GetAllAsync(cancellationToken);
-        var context = new InterpretationContext(timeProvider.GetUtcNow(), timeProvider.LocalTimeZone, [.. allLists.Select(l => l.Name)]);
+        var context = new InterpretationContext(
+            timeProvider.GetUtcNow(),
+            timeProvider.LocalTimeZone,
+            [.. allLists.Select(l => l.Name)],
+            conversation.Recent());
 
         var result = await interpreter.InterpretAsync(message, context, cancellationToken);
         var usedModel = result is { Status: InterpretationStatus.Interpreted, Interpretation: not null };
@@ -68,6 +73,7 @@ public sealed class NidoAssistant(
             reply = reply with { Text = $"{reply.Text} {InvalidKeyNote}" };
         }
 
+        conversation.Add(message.Trim(), reply.Text);
         return reply with { UsedLanguageModel = usedModel };
     }
 

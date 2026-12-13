@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
@@ -8,15 +7,15 @@ using Nido.Core.UseCases.Voice;
 
 namespace Nido.App.ViewModels;
 
-public sealed record TranscriptLine(string Speaker, string Text, bool IsUser);
-
 /// <summary>
 /// Pantalla "Hablar con Nido": un turno de voz real (escuchar → pensar → responder en voz alta).
 /// El flujo vive en <see cref="VoiceTurnUseCase"/>; aquí solo se traduce a estado de la interfaz.
+/// Lo que se dice queda en la misma conversación que el chat (<see cref="ConversationService"/>).
 /// </summary>
 public sealed partial class TalkViewModel(
     AppInitializer initializer,
     VoiceTurnUseCase voiceTurn,
+    ConversationService conversation,
     INavigationService navigation,
     ILogger<TalkViewModel> logger) : ObservableObject, IDisposable
 {
@@ -27,11 +26,6 @@ public sealed partial class TalkViewModel(
     private CancellationTokenSource? _turn;
     private bool _replyShown;
     private bool _returningFromReview;
-
-    public ObservableCollection<TranscriptLine> Transcript { get; } =
-    [
-        new("Nido", Greeting, false),
-    ];
 
     public IReadOnlyList<string> Suggestions { get; } =
     [
@@ -86,12 +80,14 @@ public sealed partial class TalkViewModel(
             return Task.CompletedTask;
         }
 
-        return RunTurnAndReviewAsync((progress, ct) => voiceTurn.ListenAndReplyAsync(progress, SpeakReplies, ct));
+        return conversation.IsBusy
+            ? Task.CompletedTask
+            : RunTurnAndReviewAsync((progress, ct) => voiceTurn.ListenAndReplyAsync(progress, SpeakReplies, ct));
     }
 
     [RelayCommand]
     private Task AskSuggestionAsync(string suggestion) =>
-        IsBusy
+        IsBusy || conversation.IsBusy
             ? Task.CompletedTask
             : RunTurnAndReviewAsync((progress, ct) => voiceTurn.ReplyAsync(suggestion, progress, SpeakReplies, ct));
 
@@ -135,17 +131,16 @@ public sealed partial class TalkViewModel(
 
     public void Dispose() => Cancel();
 
-    private void AddLine(TranscriptLine line)
+    private void UserSaid(string text)
     {
-        Transcript.Add(line);
-        if (line.IsUser)
-        {
-            LastHeard = line.Text;
-        }
-        else
-        {
-            LastReply = line.Text;
-        }
+        conversation.AddUser(text);
+        LastHeard = text;
+    }
+
+    private void NidoSaid(string text)
+    {
+        conversation.AddNido(text);
+        LastReply = text;
     }
 
     /// <summary>
@@ -163,13 +158,13 @@ public sealed partial class TalkViewModel(
         try
         {
             _returningFromReview = true;
-            var saved = await navigation.ReviewProposalAsync(proposal);
-            AddLine(new TranscriptLine("Nido", saved?.Summary ?? "De acuerdo, no guardé nada.", false));
+            await conversation.ReviewAsync(proposal);
+            LastReply = conversation.Messages[^1].Text;
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "Falló la confirmación de la propuesta.");
-            AddLine(new TranscriptLine("Nido", "Uy, no pude abrir la confirmación. No guardé nada.", false));
+            NidoSaid("Uy, no pude abrir la confirmación. No guardé nada.");
         }
     }
 
@@ -178,6 +173,7 @@ public sealed partial class TalkViewModel(
         var session = new CancellationTokenSource();
         _turn = session;
         _replyShown = false;
+        conversation.IsBusy = true;
 
         try
         {
@@ -195,13 +191,13 @@ public sealed partial class TalkViewModel(
             var result = await turn(progress, session.Token);
             if (!_replyShown)
             {
-                AddLine(new TranscriptLine("Nido", result.ReplyText, false));
+                NidoSaid(result.ReplyText);
             }
 
             if (result.SpeechOutputError is { } speechError)
             {
                 logger.LogWarning(speechError, "No se pudo leer la respuesta en voz alta.");
-                AddLine(new TranscriptLine("Nido", $"No pude leerte la respuesta en voz alta. Detalle: {Describe(speechError)}", false));
+                NidoSaid($"No pude leerte la respuesta en voz alta. Detalle: {Describe(speechError)}");
             }
 
             return result;
@@ -215,11 +211,17 @@ public sealed partial class TalkViewModel(
         {
             // OrbState aún muestra la última fase alcanzada: dice en qué paso falló.
             logger.LogError(ex, "Falló el turno de voz.");
-            AddLine(new TranscriptLine("Nido", $"Uy, algo falló con la voz {StepName(OrbState)}. Detalle: {Describe(ex)}", false));
+            NidoSaid($"Uy, algo falló con la voz {StepName(OrbState)}. Detalle: {Describe(ex)}");
             return null;
         }
         finally
         {
+            // La conversación queda libre salvo que otro turno ya haya empezado.
+            if (_turn == session || _turn is null)
+            {
+                conversation.IsBusy = false;
+            }
+
             // Solo el turno vigente devuelve la pantalla al reposo (otro pudo empezar ya).
             if (_turn == session)
             {
@@ -249,11 +251,11 @@ public sealed partial class TalkViewModel(
 
             case VoicePhase.Thinking when update.Text is { } heard:
                 PartialTranscript = string.Empty;
-                AddLine(new TranscriptLine("Tú", heard, true));
+                UserSaid(heard);
                 break;
 
             case VoicePhase.Speaking when update.Text is { } reply:
-                AddLine(new TranscriptLine("Nido", reply, false));
+                NidoSaid(reply);
                 _replyShown = true;
                 _ = PulseWhileSpeakingAsync();
                 break;

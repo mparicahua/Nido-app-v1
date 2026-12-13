@@ -19,11 +19,21 @@ public sealed record UtteranceInterpretation(
     public static UtteranceInterpretation Unknown { get; } = new(AssistantIntent.Unknown, []);
 }
 
-/// <summary>Lo que el intérprete necesita saber para entender fechas y listas.</summary>
+/// <summary>Un intercambio de la conversación: lo que dijo el usuario y lo que respondió Nido.</summary>
+public sealed record ConversationTurn(string UserText, string ReplyText, DateTimeOffset At);
+
+/// <summary>Lo que el intérprete necesita saber para entender fechas, listas y referencias.</summary>
 /// <param name="Now">Momento actual.</param>
 /// <param name="TimeZone">Zona horaria del usuario (para "mañana", "el viernes").</param>
 /// <param name="ListNames">Listas existentes, para asignar las tareas a la correcta.</param>
-public sealed record InterpretationContext(DateTimeOffset Now, TimeZoneInfo TimeZone, IReadOnlyList<string> ListNames)
+/// <param name="RecentTurns">
+/// Lo último que se habló (por voz o por escrito), para entender "bórrala" o "y también huevos".
+/// </param>
+public sealed record InterpretationContext(
+    DateTimeOffset Now,
+    TimeZoneInfo TimeZone,
+    IReadOnlyList<string> ListNames,
+    IReadOnlyList<ConversationTurn>? RecentTurns = null)
 {
     public DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(Now, TimeZone).DateTime);
 }

@@ -237,6 +237,11 @@ modelo ya devuelve el término limpio en `query`; la heurística queda para las 
    recuerdos se responden al momento. **Tareas nuevas y cosas hechas no se guardan solas**: se
    devuelven como `TaskProposal` y la pantalla **Confirmar** ("Entendí 3 tareas") permite corregir
    el texto o quitar elementos antes de que `ApplyTaskProposalUseCase` los guarde.
+3. **Recordar la conversación**: chat y voz son la misma conversación. `ConversationMemory`
+   guarda hasta 6 intercambios de los últimos 30 minutos y `GeminiProtocol` los incluye en la
+   instrucción, así «agrégale también huevos» o «bórrala» se entienden por lo dicho antes. En la
+   app, `ConversationService` guarda los mensajes: lo que dices por voz aparece en el chat y al
+   revés. Solo corre un turno a la vez, sea escrito o de voz.
 
 ```mermaid
 sequenceDiagram

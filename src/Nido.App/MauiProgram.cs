@@ -73,6 +73,7 @@ public static class MauiProgram
         services.AddTransient<ManageApiKeyUseCase>();
 
         // Entiende con Gemini (IUtteranceInterpreter, en Infrastructure) o con reglas locales si no hay clave.
+        services.AddSingleton<ConversationMemory>();
         services.AddTransient<IAssistant, NidoAssistant>();
         return services;
     }
@@ -84,6 +85,7 @@ public static class MauiProgram
         services.AddSingleton<ThemeService>();
         services.AddSingleton<IDialogService, ShellDialogService>();
         services.AddSingleton<INavigationService, ShellNavigationService>();
+        services.AddSingleton<ConversationService>();
         services.AddSingleton(Launcher.Default);
 
         // La clave de Gemini la pega el usuario en Ajustes y se guarda cifrada en el teléfono.

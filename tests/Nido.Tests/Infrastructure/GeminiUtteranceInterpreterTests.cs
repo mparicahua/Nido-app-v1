@@ -233,4 +233,17 @@ public class GeminiProtocolTests
     [Fact]
     public void RequestIsValidJson() =>
         JsonDocument.Parse(GeminiProtocol.BuildRequest("hola", new InterpretationContext(TestClock.DefaultNow, TestClock.Zone, [])).ToJsonString()).Dispose();
+
+    [Fact]
+    public void LaInstruccionIncluyeLaConversacionReciente()
+    {
+        var turns = new[] { new ConversationTurn("Agrega pan a compras", "Entendí una tarea: «Pan». ¿La guardo?", TestClock.DefaultNow) };
+        var context = new InterpretationContext(TestClock.DefaultNow, TestClock.Zone, ["Compras"], turns);
+
+        var instruction = GeminiProtocol.SystemInstruction(context);
+
+        Assert.Contains("Conversación reciente", instruction, StringComparison.Ordinal);
+        Assert.Contains("Usuario: Agrega pan a compras", instruction, StringComparison.Ordinal);
+        Assert.DoesNotContain("Conversación reciente", GeminiProtocol.SystemInstruction(context with { RecentTurns = [] }), StringComparison.Ordinal);
+    }
 }

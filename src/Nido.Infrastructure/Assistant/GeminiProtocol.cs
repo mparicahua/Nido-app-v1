@@ -80,7 +80,30 @@ internal static class GeminiProtocol
             - "due_date" (AAAA-MM-DD) y "due_time" (HH:mm, 24 h): solo si se mencionan. Hoy es
               {today.ToString("dddd", Spanish)} {today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}.
             - No inventes tareas ni datos que el usuario no dijo.
+            {RecentConversation(context)}
             """;
+    }
+
+    /// <summary>
+    /// Lo último que se habló, para entender referencias ("bórrala", "y también huevos"). El chat y
+    /// la voz comparten esta conversación.
+    /// </summary>
+    private static string RecentConversation(InterpretationContext context)
+    {
+        if (context.RecentTurns is not { Count: > 0 } turns)
+        {
+            return string.Empty;
+        }
+
+        var lines = turns.Select(t => $"  Usuario: {OneLine(t.UserText)}\n  Nido: {OneLine(t.ReplyText)}");
+        return "\nConversación reciente (úsala solo para entender a qué se refiere el usuario; " +
+               "interpreta únicamente su último mensaje):\n" + string.Join("\n", lines);
+    }
+
+    private static string OneLine(string text)
+    {
+        var line = text.ReplaceLineEndings(" ").Trim();
+        return line.Length <= 300 ? line : line[..300] + "…";
     }
 
     /// <summary>Esquema (subconjunto de OpenAPI 3.0) que Gemini respeta en <c>responseSchema</c>.</summary>

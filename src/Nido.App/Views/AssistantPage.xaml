@@ -84,7 +84,7 @@
                     FontFamily="Serif"
                     FontSize="24"
                     Text="Nido" />
-                <Label Style="{StaticResource Caption}" Text="Tu asistente de tareas" />
+                <Label Style="{StaticResource Caption}" Text="{Binding Subtitle}" />
             </VerticalStackLayout>
         </Grid>
 

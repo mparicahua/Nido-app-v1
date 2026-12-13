@@ -13,6 +13,7 @@ public class NidoAssistantTests
     private readonly InMemoryStore _store = new();
     private readonly FakeTimeProvider _clock = TestClock.Create();
     private readonly FakeInterpreter _interpreter = new();
+    private readonly ConversationMemory _conversation;
     private readonly TaskList _compras;
     private readonly NidoAssistant _assistant;
 
@@ -20,6 +21,7 @@ public class NidoAssistantTests
     {
         _compras = TaskList.Create(Guid.NewGuid(), "Compras", _clock.GetUtcNow().AddDays(-30));
         _store.Lists.Add(_compras);
+        _conversation = new ConversationMemory(_clock);
         _assistant = new NidoAssistant(
             _interpreter,
             _store,
@@ -27,7 +29,42 @@ public class NidoAssistantTests
             new AskLastCompletionUseCase(_store),
             new SaveMemoryUseCase(_store, _clock),
             new SearchMemoriesUseCase(_store),
+            _conversation,
             _clock);
+    }
+
+    // --- Conversación compartida (chat y voz) ---
+
+    [Fact]
+    public async Task RecuerdaLaConversacionYSeLaPasaAlInterprete()
+    {
+        await _assistant.ReplyAsync("Recuerda que las llaves están en el cajón azul");
+        await _assistant.ReplyAsync("¿Dónde dejé las llaves?", EntitySource.Voice);
+
+        var turns = _conversation.Recent();
+        Assert.Equal(2, turns.Count);
+        Assert.Equal("Recuerda que las llaves están en el cajón azul", turns[0].UserText);
+
+        // La segunda frase (por voz) llega al intérprete con la primera (escrita) como contexto.
+        var secondContext = _interpreter.Received[1].Context;
+        var previous = Assert.Single(secondContext.RecentTurns!);
+        Assert.Equal(turns[0], previous);
+    }
+
+    [Fact]
+    public void LaConversacionOlvidaLoViejoYGuardaPocasFrases()
+    {
+        _conversation.Add("vieja", "respuesta");
+        _clock.Advance(ConversationMemory.MaxAge + TimeSpan.FromMinutes(1));
+        for (var i = 0; i < ConversationMemory.MaxTurns + 2; i++)
+        {
+            _conversation.Add($"frase {i}", "ok");
+        }
+
+        var turns = _conversation.Recent();
+        Assert.Equal(ConversationMemory.MaxTurns, turns.Count);
+        Assert.DoesNotContain(turns, t => t.UserText == "vieja");
+        Assert.Equal($"frase {ConversationMemory.MaxTurns + 1}", turns[^1].UserText);
     }
 
     // --- Respaldo con reglas (sin clave) ---

@@ -4,55 +4,64 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Nido.App.Services;
 using Nido.Core.Abstractions;
+using Nido.Core.UseCases.Tasks;
 
 namespace Nido.App.ViewModels;
 
 public sealed record ChatMessage(string Text, bool IsUser, string Time);
 
-/// <summary>Pantalla "Asistente": conversación escrita con Nido.</summary>
-public sealed partial class AssistantViewModel : ObservableObject
+/// <summary>
+/// Pantalla "Nido": la conversación escrita. Es la misma conversación que la de voz
+/// (<see cref="ConversationService"/>) y responde el mismo asistente.
+/// </summary>
+public sealed partial class AssistantViewModel(
+    AppInitializer initializer,
+    IAssistant assistant,
+    ConversationService conversation,
+    GetTodayUseCase getToday,
+    INavigationService navigation,
+    ILogger<AssistantViewModel> logger) : ObservableObject
 {
-    private readonly AppInitializer _initializer;
-    private readonly IAssistant _assistant;
-    private readonly INavigationService _navigation;
-    private readonly TimeProvider _timeProvider;
-    private readonly ILogger<AssistantViewModel> _logger;
-
-    public AssistantViewModel(
-        AppInitializer initializer,
-        IAssistant assistant,
-        INavigationService navigation,
-        TimeProvider timeProvider,
-        ILogger<AssistantViewModel> logger)
-    {
-        _initializer = initializer;
-        _assistant = assistant;
-        _navigation = navigation;
-        _timeProvider = timeProvider;
-        _logger = logger;
-
-        Messages.Add(NidoSays("Hola, soy Nido. Puedo agregar tareas, registrar lo que ya hiciste, contarte cuándo hiciste algo y guardar cosas que quieras recordar."));
-        Messages.Add(NidoSays("Prueba con una de las sugerencias de abajo."));
-    }
-
-    public ObservableCollection<ChatMessage> Messages { get; } = [];
+    public ObservableCollection<ChatMessage> Messages => conversation.Messages;
 
     public IReadOnlyList<string> Suggestions { get; } =
     [
-        "¿Ya compré aceite?",
+        "¿Qué tengo hoy?",
+        "¿Qué tengo en compras?",
         "Agrega pan y leche a compras",
         "Ya pagué la luz",
+        "¿Ya compré aceite?",
         "¿Dónde dejé las llaves?",
-        "Recuerda que el wifi del depa es nido2026",
-        "¿Cuál es la talla de zapatos de mamá?",
     ];
+
+    /// <summary>"Conoce tus 5 tareas pendientes".</summary>
+    [ObservableProperty]
+    public partial string Subtitle { get; set; } = "Tu asistente de tareas";
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SendCommand))]
     public partial string Draft { get; set; } = string.Empty;
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SendCommand))]
     public partial bool IsThinking { get; set; }
+
+    public async Task LoadAsync()
+    {
+        try
+        {
+            await initializer.EnsureInitializedAsync();
+            var today = await getToday.ExecuteAsync();
+            var pending = today.PendingCount + today.Anytime.Count;
+            Subtitle = pending == 0
+                ? "No tienes nada pendiente"
+                : $"Conoce tus {Formatting.Plural(pending, "tarea pendiente", "tareas pendientes")}";
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "No se pudo contar los pendientes para el chat.");
+        }
+    }
 
     private bool CanSend() => !string.IsNullOrWhiteSpace(Draft) && !IsThinking;
 
@@ -68,43 +77,43 @@ public sealed partial class AssistantViewModel : ObservableObject
     private Task UseSuggestionAsync(string suggestion) => IsThinking ? Task.CompletedTask : AskAsync(suggestion);
 
     [RelayCommand]
-    private Task BackAsync() => _navigation.GoToTabAsync(AppShell.LastTab);
+    private Task BackAsync() => navigation.GoToTabAsync(AppShell.LastTab);
 
     [RelayCommand]
-    private Task TalkAsync() => _navigation.GoToTabAsync(AppRoutes.Talk);
+    private Task TalkAsync() => navigation.GoToTabAsync(AppRoutes.Talk);
 
     private async Task AskAsync(string text)
     {
-        Messages.Add(new ChatMessage(text, true, Now()));
+        if (conversation.IsBusy)
+        {
+            return;
+        }
+
+        conversation.AddUser(text);
+        conversation.IsBusy = true;
         IsThinking = true;
-        SendCommand.NotifyCanExecuteChanged();
 
         try
         {
-            await _initializer.EnsureInitializedAsync();
-            var reply = await _assistant.ReplyAsync(text);
-            await Task.Delay(400); // pausa breve para que la respuesta no se sienta brusca
-            Messages.Add(NidoSays(reply.Text));
+            await initializer.EnsureInitializedAsync();
+            var reply = await assistant.ReplyAsync(text);
+            conversation.AddNido(reply.Text);
 
             if (reply.Proposal is { } proposal)
             {
-                var saved = await _navigation.ReviewProposalAsync(proposal);
-                Messages.Add(NidoSays(saved?.Summary ?? "De acuerdo, no guardé nada."));
+                await conversation.ReviewAsync(proposal);
+                await LoadAsync();
             }
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "El asistente falló al responder.");
-            Messages.Add(NidoSays("Uy, algo salió mal. Inténtalo de nuevo."));
+            logger.LogError(ex, "El asistente falló al responder.");
+            conversation.AddNido("Uy, algo salió mal. Inténtalo de nuevo.");
         }
         finally
         {
+            conversation.IsBusy = false;
             IsThinking = false;
-            SendCommand.NotifyCanExecuteChanged();
         }
     }
-
-    private ChatMessage NidoSays(string text) => new(text, false, Now());
-
-    private string Now() => Formatting.Time(_timeProvider.GetUtcNow());
 }
