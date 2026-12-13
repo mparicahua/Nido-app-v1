@@ -46,15 +46,63 @@ def version_key(name: str):
     return [int(p) if p.isdigit() else p for p in re.split(r"[.\-]", name)]
 
 
-def load_manifests(band: str) -> tuple[dict, dict]:
-    root = dotnet_root() / "sdk-manifests" / band
-    workloads, packs = {}, {}
-    for manifest_dir in sorted(p for p in root.iterdir() if p.is_dir()):
+def newest_workload_set(band_root: Path) -> dict | None:
+    """Versiones de manifiestos fijadas por el workload set instalado (SDK oficiales de .NET 9+)."""
+    sets_root = band_root / "workloadsets"
+    if not sets_root.is_dir():
+        return None
+    versions = [p for p in sets_root.iterdir() if p.is_dir()]
+    if not versions:
+        return None
+    newest = max(versions, key=lambda p: version_key(p.name))
+    mapping = {}
+    for file in newest.glob("*.workloadset.json"):
+        mapping.update({k.lower(): v for k, v in load_json(file).items()})
+    return mapping
+
+
+def manifest_files(band: str) -> list[Path]:
+    manifests_root = dotnet_root() / "sdk-manifests"
+    band_root = manifests_root / band
+    workload_set = newest_workload_set(band_root) if band_root.is_dir() else None
+
+    if workload_set:
+        # Formato: "<id>": "<versión>/<banda>", p. ej. "36.1.135/10.0.100".
+        files = []
+        for manifest_id, value in workload_set.items():
+            version, _, manifest_band = value.partition("/")
+            path = manifests_root / (manifest_band or band) / manifest_id / version / "WorkloadManifest.json"
+            if path.exists():
+                files.append(path)
+        return files
+
+    if not band_root.is_dir():
+        return []
+
+    # SDK sin workload sets (p. ej. compilados por la distribución): el manifiesto más nuevo de cada carpeta.
+    files = []
+    for manifest_dir in sorted(p for p in band_root.iterdir() if p.is_dir() and p.name != "workloadsets"):
         candidates = list(manifest_dir.glob("*/WorkloadManifest.json")) or list(manifest_dir.glob("WorkloadManifest.json"))
-        if not candidates:
-            continue
-        newest = max(candidates, key=lambda p: version_key(p.parent.name))
-        data = load_json(newest)
+        if candidates:
+            files.append(max(candidates, key=lambda p: version_key(p.parent.name)))
+    return files
+
+
+def load_manifests(band: str) -> tuple[dict, dict]:
+    files = manifest_files(band)
+    if not files:
+        # Los SDK oficiales no traen manifiestos: `workload update` instala el workload set
+        # y sus manifiestos (no descarga packs, así que no toca el endpoint que falla).
+        print("No hay manifiestos instalados; ejecutando `dotnet workload update`…", flush=True)
+        subprocess.run(["dotnet", "workload", "update"], check=True)
+        files = manifest_files(band)
+    if not files:
+        raise RuntimeError(f"No se encontraron manifiestos de workloads para la banda {band}.")
+
+    workloads, packs = {}, {}
+    for file in files:
+        print(f"Manifiesto: {file}", flush=True)
+        data = load_json(file)
         workloads.update(data.get("workloads", {}))
         packs.update(data.get("packs", {}))
     return workloads, packs
