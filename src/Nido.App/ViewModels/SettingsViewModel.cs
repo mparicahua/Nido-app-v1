@@ -19,6 +19,7 @@ public sealed partial class SettingsViewModel(
     ManageApiKeyUseCase manageApiKey,
     GetTodayUseCase getToday,
     ThemeService theme,
+    ReminderService reminders,
     ILauncher launcher,
     ILogger<SettingsViewModel> logger) : ObservableObject
 {
@@ -31,6 +32,18 @@ public sealed partial class SettingsViewModel(
     public string AvatarInitial => UserName[..1];
 
     public ObservableCollection<ChoiceViewModel> ThemeOptions { get; } = [];
+
+    private bool _loadingReminders;
+
+    /// <summary>Avisos de recordatorio a la hora de cada tarea.</summary>
+    [ObservableProperty]
+    public partial bool RemindersEnabled { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasRemindersNote))]
+    public partial string RemindersNote { get; set; } = string.Empty;
+
+    public bool HasRemindersNote => RemindersNote.Length > 0;
 
     [ObservableProperty]
     public partial string DoneTodayText { get; set; } = "0";
@@ -66,6 +79,9 @@ public sealed partial class SettingsViewModel(
     public async Task LoadAsync()
     {
         LoadThemeOptions();
+        _loadingReminders = true;
+        RemindersEnabled = reminders.IsEnabled;
+        _loadingReminders = false;
         try
         {
             await initializer.EnsureInitializedAsync();
@@ -124,6 +140,23 @@ public sealed partial class SettingsViewModel(
             logger.LogWarning(ex, "No se pudo abrir el navegador.");
             ErrorText = $"Abre {ApiKeyPage} en el navegador.";
         }
+    }
+
+    partial void OnRemindersEnabledChanged(bool value)
+    {
+        if (!_loadingReminders)
+        {
+            _ = ApplyRemindersAsync(value);
+        }
+    }
+
+    private async Task ApplyRemindersAsync(bool enabled)
+    {
+        reminders.IsEnabled = enabled;
+        RemindersNote = enabled && !await reminders.EnsurePermissionAsync(askAgain: true)
+            ? "Android no deja mostrar notificaciones a Nido. Actívalas en los ajustes del teléfono."
+            : string.Empty;
+        await reminders.SyncAsync();
     }
 
     private void LoadThemeOptions()

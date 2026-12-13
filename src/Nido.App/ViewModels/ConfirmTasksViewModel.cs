@@ -74,6 +74,7 @@ public sealed partial class ProposedTaskViewModel : ObservableObject
 /// <summary>Pantalla "Entendí N tareas": revisar lo que entendió Nido antes de guardarlo.</summary>
 public sealed partial class ConfirmTasksViewModel(
     ApplyTaskProposalUseCase applyProposal,
+    ReminderService reminders,
     INavigationService navigation,
     TimeProvider timeProvider,
     ILogger<ConfirmTasksViewModel> logger) : ObservableObject, IQueryAttributable
@@ -151,6 +152,9 @@ public sealed partial class ConfirmTasksViewModel(
             var result = await applyProposal.ExecuteAsync(confirmed, _review.Proposal.Source);
             _review.Complete(result);
             await navigation.GoBackAsync();
+
+            // Una tarea con hora recién guardada ya tiene su aviso.
+            await reminders.SyncAsync(askPermission: true);
         }
         catch (Exception ex)
         {

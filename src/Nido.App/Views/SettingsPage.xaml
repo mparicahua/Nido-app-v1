@@ -139,6 +139,30 @@
                     </Grid>
                 </Border>
 
+                <!-- Avisos -->
+                <Label Margin="4,14,0,0" Style="{StaticResource Eyebrow}" Text="Avisos" />
+                <Border Style="{StaticResource Card}">
+                    <VerticalStackLayout Spacing="8">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                                <Label Style="{StaticResource BodyStrong}" Text="Recordatorios" />
+                                <Label Style="{StaticResource Caption}" Text="Una notificación a la hora de cada tarea" />
+                            </VerticalStackLayout>
+                            <Switch
+                                Grid.Column="1"
+                                IsToggled="{Binding RemindersEnabled}"
+                                OnColor="{StaticResource Orange}"
+                                SemanticProperties.Description="Recordatorios"
+                                VerticalOptions="Center" />
+                        </Grid>
+                        <Label
+                            IsVisible="{Binding HasRemindersNote}"
+                            Style="{StaticResource Caption}"
+                            Text="{Binding RemindersNote}"
+                            TextColor="{StaticResource OrangeDeep}" />
+                    </VerticalStackLayout>
+                </Border>
+
                 <!-- Voz y asistente -->
                 <Label Margin="4,14,0,0" Style="{StaticResource Eyebrow}" Text="Voz y asistente" />
                 <Border Style="{StaticResource Card}">

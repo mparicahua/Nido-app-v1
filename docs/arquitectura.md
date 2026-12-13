@@ -403,6 +403,23 @@ sequenceDiagram
   Internet existe solo para Gemini (§5).
 - **Lo que se crea por voz** se guarda con `source = Voice` (el asistente recibe el canal).
 
+### Avisos de recordatorio
+
+Cada tarea pendiente con fecha y hora en el futuro tiene un aviso del teléfono a esa hora.
+
+- **Qué avisar** lo decide `SyncRemindersUseCase` (Core): las pendientes con hora en los próximos
+  60 días, las 50 más próximas (Android limita las alarmas por app). Si el usuario apaga los
+  avisos en Perfil, se cancelan todos.
+- **Cómo** lo hace `IReminderScheduler`; en Android, `AndroidReminderScheduler`: una alarma de
+  `AlarmManager` por tarea que, a la hora, dispara `ReminderReceiver` y muestra una notificación
+  en el canal "Recordatorios". Lo programado se guarda en el teléfono para cancelar lo que sobra
+  y para que `ReminderBootReceiver` lo reprograme al reiniciar.
+- **Cuándo** se sincroniza (`ReminderService`, App): al abrir la app, al salir de ella y después de
+  confirmar tareas. Así un aviso no suena por una tarea que ya se hizo o se borró.
+- **Permisos**: `POST_NOTIFICATIONS` se pide una vez, la primera vez que hay un aviso que programar
+  (Android 13+). `SCHEDULE_EXACT_ALARM` permite la hora exacta; sin él (Android 14+ puede negarlo),
+  el aviso llega con unos minutos de margen. `RECEIVE_BOOT_COMPLETED` para reprogramar al reiniciar.
+
 ### Cómo responde a los problemas
 
 | Situación | Qué ve el usuario | ¿Se dice en voz alta? |

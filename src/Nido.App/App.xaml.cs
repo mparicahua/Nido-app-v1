@@ -8,11 +8,13 @@ namespace Nido.App;
 public partial class App : Application
 {
     private readonly ThemeService _theme;
+    private readonly ReminderService _reminders;
 
-    public App(ThemeService theme)
+    public App(ThemeService theme, ReminderService reminders)
     {
         InitializeComponent();
         _theme = theme;
+        _reminders = reminders;
 
         // Nido es una app en español.
         var spanish = CultureInfo.GetCultureInfo("es");
@@ -33,8 +35,15 @@ public partial class App : Application
         var window = new Window(new AppShell()) { Title = "Nido" };
 
         // La actividad de Android ya existe: ahora sí se puede ajustar la barra de estado.
-        window.Created += (_, _) => _theme.Apply();
+        window.Created += (_, _) =>
+        {
+            _theme.Apply();
+            _ = _reminders.SyncAsync(askPermission: true);
+        };
         window.Resumed += (_, _) => _theme.Apply();
+
+        // Al salir de la app se reprograman los avisos con lo que cambió (tareas hechas, borradas, nuevas).
+        window.Stopped += (_, _) => _ = _reminders.SyncAsync();
         return window;
     }
 }

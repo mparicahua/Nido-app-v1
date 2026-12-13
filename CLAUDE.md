@@ -140,8 +140,13 @@ documentación, mensajes de excepción y nombres de pruebas descriptivos en **es
   prioridad. Sin la variable, todo compila y funciona con reglas locales.
 - Sin sincronización todavía: el plan está en `docs/arquitectura.md` §7; respeta `is_dirty`,
   `updated_at` y el borrado lógico para no romperlo.
-- Permisos del manifiesto: `RECORD_AUDIO` (voz) e `INTERNET` (solo para Gemini). No agregues
-  otros hasta que se usen.
+- Permisos del manifiesto: `RECORD_AUDIO` (voz), `INTERNET` (solo para Gemini) y, para los avisos,
+  `POST_NOTIFICATIONS`, `SCHEDULE_EXACT_ALARM` y `RECEIVE_BOOT_COMPLETED`. No agregues otros hasta
+  que se usen.
+- Avisos: `SyncRemindersUseCase` (Core) calcula qué avisar e `IReminderScheduler` los programa
+  (`Platforms/Android/Reminders`: `AlarmManager` + notificación). `ReminderService` (App) los
+  sincroniza al abrir y al salir de la app, y después de confirmar tareas. Si cambias tareas desde
+  otro lugar, no hace falta sincronizar a mano: al salir de la app se reprograma todo.
 
 ## CI
 
