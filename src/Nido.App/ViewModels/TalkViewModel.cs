@@ -17,7 +17,7 @@ public sealed record TranscriptLine(string Speaker, string Text, bool IsUser);
 public sealed partial class TalkViewModel(
     AppInitializer initializer,
     IAssistant assistant,
-    ILogger<TalkViewModel> logger) : ObservableObject
+    ILogger<TalkViewModel> logger) : ObservableObject, IDisposable
 {
     private static readonly string[] SimulatedUtterances =
     [
@@ -77,6 +77,8 @@ public sealed partial class TalkViewModel(
         _session = null;
         ResetToIdle();
     }
+
+    public void Dispose() => Cancel();
 
     private async Task RunConversationAsync(string utterance)
     {

@@ -51,7 +51,7 @@ documentación, mensajes de excepción y nombres de pruebas descriptivos en **es
 - Namespaces con ámbito de archivo, `Nullable` y `ImplicitUsings` activados.
 - Constructores primarios para inyectar dependencias en casos de uso, repositorios y ViewModels.
 - Campos privados `_camelCase`. Clases `sealed` salvo que se diseñen para herencia.
-- `Nido.Core`, `Nido.Infrastructure` y `Nido.Tests` compilan con **advertencias como errores**
+- Todos los proyectos, incluida la app, compilan con **advertencias como errores**
   (`Directory.Build.props`). No suprimas analizadores sin justificarlo en `.editorconfig`.
 - Versiones de NuGet **solo** en `Directory.Packages.props` (Central Package Management);
   en los `.csproj` va `<PackageReference Include="..." />` sin versión.
@@ -110,3 +110,11 @@ documentación, mensajes de excepción y nombres de pruebas descriptivos en **es
 1. **test**: compila y ejecuta `tests/Nido.Tests` (Release) y publica resultados y cobertura.
 2. **android**: instala el workload `maui-android`, compila `Nido.App` en Release y publica el APK
    como artefacto.
+
+Si `dotnet workload install maui-android` falla con un 500 de nuget.org (su endpoint de metadatos
+`registration` falla con algunos packs de Android), instala desde una carpeta local como hace el CI:
+
+```bash
+python3 eng/download-workload-packs.py maui-android ./.packs linux-x64   # osx-arm64, win-x64…
+dotnet workload install maui-android --skip-manifest-update --source ./.packs
+```

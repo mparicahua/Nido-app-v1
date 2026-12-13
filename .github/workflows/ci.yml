@@ -64,7 +64,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: microsoft
           java-version: '21'
@@ -79,16 +79,16 @@ jobs:
           key: nuget-android-${{ runner.os }}-${{ hashFiles('Directory.Packages.props', '**/*.csproj') }}
           restore-keys: nuget-android-${{ runner.os }}-
 
-      # nuget.org a veces responde 500 (timeout) al servir los paquetes grandes de Android:
-      # reintentamos con espera creciente antes de dar el paso por fallido.
+      # `dotnet workload install` consulta el endpoint de metadatos (registration) de nuget.org,
+      # que responde 500 de forma persistente para algunos packs de Android. Descargamos los
+      # .nupkg directamente (flat container) y luego instalamos desde esa carpeta local.
+      - name: Descargar paquetes del workload de MAUI para Android
+        run: python3 eng/download-workload-packs.py maui-android "$RUNNER_TEMP/workload-packs" linux-x64
+
       - name: Instalar workload de MAUI para Android
-        run: |
-          for attempt in 1 2 3 4; do
-            dotnet workload install maui-android && exit 0
-            echo "::warning::Falló la instalación del workload (intento $attempt); reintentando…"
-            sleep $((attempt * 20))
-          done
-          exit 1
+        run: >
+          dotnet workload install maui-android --skip-manifest-update
+          --source "$RUNNER_TEMP/workload-packs"
 
       - name: Instalar dependencias del SDK de Android
         run: >

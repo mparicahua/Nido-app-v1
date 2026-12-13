@@ -68,6 +68,7 @@ public static class MauiProgram
     {
         services.AddSingleton<AppInitializer>();
         services.AddSingleton<IDialogService, ShellDialogService>();
+        services.AddSingleton<INavigationService, ShellNavigationService>();
 
         services.AddTransient<TodayViewModel>();
         services.AddTransient<TalkViewModel>();
