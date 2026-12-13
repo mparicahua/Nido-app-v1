@@ -1,18 +1,30 @@
 <?xml version="1.0" encoding="utf-8" ?>
+<!-- "Entendí N tareas": revisar lo que entendió Nido antes de guardarlo. -->
 <ContentPage
     x:Class="Nido.App.Views.ConfirmTasksPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:vm="clr-namespace:Nido.App.ViewModels"
     Title="Confirmar"
-    x:DataType="vm:ConfirmTasksViewModel"
-    Shell.NavBarIsVisible="True"
-    Shell.TabBarIsVisible="False">
+    x:DataType="vm:ConfirmTasksViewModel">
 
     <Grid RowDefinitions="Auto,*,Auto">
-        <VerticalStackLayout Padding="24,16,24,8" Spacing="6">
-            <Label Style="{StaticResource Eyebrow}" Text="Nido entendió" />
-            <Label Style="{StaticResource ScreenTitle}" Text="{Binding Heading}" />
+        <VerticalStackLayout Padding="22,28,22,10" Spacing="6">
+            <HorizontalStackLayout Spacing="8">
+                <Ellipse
+                    Fill="{StaticResource MiniOrbBrush}"
+                    HeightRequest="22"
+                    VerticalOptions="Center"
+                    WidthRequest="22" />
+                <Label
+                    Style="{StaticResource Eyebrow}"
+                    Text="Nido entendió"
+                    VerticalOptions="Center" />
+            </HorizontalStackLayout>
+            <Label
+                FontFamily="Serif"
+                FontSize="36"
+                Text="{Binding Heading}" />
             <Label Style="{StaticResource Caption}" Text="{Binding Subheading}" />
         </VerticalStackLayout>
 
@@ -23,19 +35,45 @@
             <CollectionView.ItemTemplate>
                 <DataTemplate x:DataType="vm:ProposedTaskViewModel">
                     <Border
-                        Margin="16,4"
-                        Padding="6,6,16,6"
+                        Margin="16,5"
+                        Padding="14,8,16,8"
                         Style="{StaticResource Card}">
-                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="4">
-                            <CheckBox
-                                IsChecked="{Binding IsSelected}"
+                        <Grid ColumnDefinitions="44,*" ColumnSpacing="4">
+                            <!-- Incluir o no este elemento -->
+                            <Grid
+                                HeightRequest="44"
                                 SemanticProperties.Description="Incluir"
-                                VerticalOptions="Center" />
+                                VerticalOptions="Center"
+                                WidthRequest="44">
+                                <Grid.GestureRecognizers>
+                                    <TapGestureRecognizer Command="{Binding ToggleSelectedCommand}" />
+                                </Grid.GestureRecognizers>
+                                <Border Style="{StaticResource CheckCircle}">
+                                    <Border.Triggers>
+                                        <DataTrigger
+                                            Binding="{Binding IsSelected}"
+                                            TargetType="Border"
+                                            Value="True">
+                                            <Setter Property="BackgroundColor" Value="{StaticResource Orange}" />
+                                            <Setter Property="StrokeThickness" Value="0" />
+                                        </DataTrigger>
+                                    </Border.Triggers>
+                                    <Path
+                                        Data="M5 12l5 5L19 7"
+                                        HeightRequest="14"
+                                        IsVisible="{Binding IsSelected}"
+                                        Stroke="{DynamicResource FabText}"
+                                        StrokeThickness="2.4"
+                                        Style="{StaticResource StrokeIcon}"
+                                        WidthRequest="14" />
+                                </Border>
+                            </Grid>
                             <VerticalStackLayout
                                 Grid.Column="1"
                                 Spacing="0"
                                 VerticalOptions="Center">
                                 <Entry
+                                    FontFamily="HankenSemiBold"
                                     IsEnabled="{Binding IsTitleEditable}"
                                     IsSpellCheckEnabled="True"
                                     MaxLength="200"
@@ -54,16 +92,20 @@
 
         <Grid
             Grid.Row="2"
-            Padding="16,8,16,20"
+            Padding="16,10,16,22"
             ColumnDefinitions="*,*"
             ColumnSpacing="12">
             <Button
                 Command="{Binding CancelCommand}"
+                HeightRequest="52"
                 Style="{StaticResource GhostButton}"
                 Text="Cancelar" />
             <Button
                 Grid.Column="1"
                 Command="{Binding SaveCommand}"
+                CornerRadius="26"
+                HeightRequest="52"
+                Style="{StaticResource AccentButton}"
                 Text="{Binding SaveText}" />
         </Grid>
     </Grid>

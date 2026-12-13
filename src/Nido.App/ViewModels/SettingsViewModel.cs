@@ -1,20 +1,45 @@
+using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
+using Nido.App.Services;
 using Nido.Core.Abstractions;
 using Nido.Core.Entities;
 using Nido.Core.UseCases.Settings;
+using Nido.Core.UseCases.Tasks;
 
 namespace Nido.App.ViewModels;
 
-/// <summary>Ajustes: la clave de Gemini se pega una vez y se guarda cifrada en el teléfono.</summary>
+/// <summary>
+/// Perfil: el día en números, el tema (claro, oscuro o el del sistema) y la clave de Gemini, que se
+/// pega una vez y se guarda cifrada en el teléfono.
+/// </summary>
 public sealed partial class SettingsViewModel(
+    AppInitializer initializer,
     ManageApiKeyUseCase manageApiKey,
+    GetTodayUseCase getToday,
+    ThemeService theme,
     ILauncher launcher,
     ILogger<SettingsViewModel> logger) : ObservableObject
 {
     /// <summary>Página de Google AI Studio donde se crea la clave.</summary>
     public static readonly Uri ApiKeyPage = new("https://aistudio.google.com/apikey");
+
+    /// <summary>Nombre del perfil. Configurable en una fase futura.</summary>
+    public string UserName { get; } = "Mharco";
+
+    public string AvatarInitial => UserName[..1];
+
+    public ObservableCollection<ChoiceViewModel> ThemeOptions { get; } = [];
+
+    [ObservableProperty]
+    public partial string DoneTodayText { get; set; } = "0";
+
+    [ObservableProperty]
+    public partial string PendingTodayText { get; set; } = "0";
+
+    [ObservableProperty]
+    public partial string AnytimeText { get; set; } = "0";
 
     [ObservableProperty]
     public partial bool IsConfigured { get; set; }
@@ -40,8 +65,15 @@ public sealed partial class SettingsViewModel(
     [RelayCommand]
     public async Task LoadAsync()
     {
+        LoadThemeOptions();
         try
         {
+            await initializer.EnsureInitializedAsync();
+            var today = await getToday.ExecuteAsync();
+            DoneTodayText = today.CompletedToday.Count.ToString(Formatting.Spanish);
+            PendingTodayText = today.PendingCount.ToString(Formatting.Spanish);
+            AnytimeText = today.Anytime.Count.ToString(Formatting.Spanish);
+
             Show(await manageApiKey.GetStatusAsync());
         }
         catch (Exception ex)
@@ -92,6 +124,29 @@ public sealed partial class SettingsViewModel(
             logger.LogWarning(ex, "No se pudo abrir el navegador.");
             ErrorText = $"Abre {ApiKeyPage} en el navegador.";
         }
+    }
+
+    private void LoadThemeOptions()
+    {
+        ThemeOptions.Clear();
+        foreach (var (preference, text) in new[] { (ThemePreference.Light, "Claro"), (ThemePreference.Dark, "Oscuro"), (ThemePreference.Auto, "Auto") })
+        {
+            ThemeOptions.Add(new ChoiceViewModel(preference.ToString(), text, SelectThemeAsync) { IsSelected = theme.Preference == preference });
+        }
+    }
+
+    private Task SelectThemeAsync(ChoiceViewModel choice)
+    {
+        if (Enum.TryParse<ThemePreference>(choice.Key, out var preference))
+        {
+            theme.SetPreference(preference);
+            foreach (var option in ThemeOptions)
+            {
+                option.IsSelected = option == choice;
+            }
+        }
+
+        return Task.CompletedTask;
     }
 
     private void Show(ApiKeyStatus status)

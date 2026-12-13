@@ -4,30 +4,32 @@
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:views="clr-namespace:Nido.App.Views"
-    Title="Nido"
-    Shell.NavBarIsVisible="False">
+    Title="Nido">
 
-    <!-- Barra inferior: las cuatro secciones principales de Nido. -->
+    <!--
+        Secciones principales. La barra de pestañas de Shell va oculta (Styles.xaml): cada pantalla
+        dibuja Controls/BottomNav, con el micrófono al centro.
+    -->
     <TabBar>
         <ShellContent
             Title="Hoy"
-            Icon="tab_today.png"
-            Route="today"
-            ContentTemplate="{DataTemplate views:TodayPage}" />
-        <ShellContent
-            Title="Hablar"
-            Icon="tab_talk.png"
-            Route="talk"
-            ContentTemplate="{DataTemplate views:TalkPage}" />
+            ContentTemplate="{DataTemplate views:TodayPage}"
+            Route="today" />
         <ShellContent
             Title="Listas"
-            Icon="tab_lists.png"
-            Route="lists"
-            ContentTemplate="{DataTemplate views:ListsPage}" />
+            ContentTemplate="{DataTemplate views:ListsPage}"
+            Route="lists" />
         <ShellContent
-            Title="Asistente"
-            Icon="tab_assistant.png"
-            Route="assistant"
-            ContentTemplate="{DataTemplate views:AssistantPage}" />
+            Title="Hablar"
+            ContentTemplate="{DataTemplate views:TalkPage}"
+            Route="talk" />
+        <ShellContent
+            Title="Nido"
+            ContentTemplate="{DataTemplate views:AssistantPage}"
+            Route="assistant" />
+        <ShellContent
+            Title="Perfil"
+            ContentTemplate="{DataTemplate views:SettingsPage}"
+            Route="profile" />
     </TabBar>
 </Shell>

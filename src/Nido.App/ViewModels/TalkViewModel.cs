@@ -22,12 +22,15 @@ public sealed partial class TalkViewModel(
 {
     private const string IdleStatus = "Toca el orbe para hablar";
 
+    private const string Greeting = "Dime algo, por ejemplo «agrega pan y leche a compras» o «ya compré aceite».";
+
     private CancellationTokenSource? _turn;
     private bool _replyShown;
+    private bool _returningFromReview;
 
     public ObservableCollection<TranscriptLine> Transcript { get; } =
     [
-        new("Nido", "Hola. Toca el orbe y dime algo, por ejemplo «agrega pan y leche a compras» o «ya compré aceite».", false),
+        new("Nido", Greeting, false),
     ];
 
     public IReadOnlyList<string> Suggestions { get; } =
@@ -61,6 +64,17 @@ public sealed partial class TalkViewModel(
 
     public bool IsBusy => OrbState != OrbState.Idle;
 
+    /// <summary>Lo último que dijo el usuario (texto grande de la pantalla).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasLastHeard))]
+    public partial string LastHeard { get; set; } = string.Empty;
+
+    public bool HasLastHeard => LastHeard.Length > 0;
+
+    /// <summary>Lo último que respondió Nido.</summary>
+    [ObservableProperty]
+    public partial string LastReply { get; set; } = Greeting;
+
     /// <summary>Tocar el orbe empieza a escuchar; tocarlo de nuevo detiene el turno.</summary>
     /// <remarks>Admite ejecuciones concurrentes: la segunda pulsación debe llegar para cancelar la primera.</remarks>
     [RelayCommand(AllowConcurrentExecutions = true)]
@@ -81,8 +95,34 @@ public sealed partial class TalkViewModel(
             ? Task.CompletedTask
             : RunTurnAndReviewAsync((progress, ct) => voiceTurn.ReplyAsync(suggestion, progress, SpeakReplies, ct));
 
+    /// <summary>✕: corta el turno y vuelve a la pantalla de la que vino.</summary>
     [RelayCommand]
-    private Task OpenSettingsAsync() => navigation.GoToSettingsAsync();
+    private Task CloseAsync()
+    {
+        Cancel();
+        return navigation.GoToTabAsync(AppShell.LastTab);
+    }
+
+    /// <summary>✓: termina y abre la conversación completa en el chat.</summary>
+    [RelayCommand]
+    private Task OpenChatAsync()
+    {
+        Cancel();
+        return navigation.GoToTabAsync(AppRoutes.Assistant);
+    }
+
+    /// <summary>Al abrir la pantalla con el micrófono, Nido empieza a escuchar sin otro toque.</summary>
+    /// <remarks>Al volver de la confirmación de tareas no se escucha de nuevo: el usuario acaba de decidir.</remarks>
+    public Task StartListeningAsync()
+    {
+        if (_returningFromReview)
+        {
+            _returningFromReview = false;
+            return Task.CompletedTask;
+        }
+
+        return IsBusy ? Task.CompletedTask : ToggleListeningAsync();
+    }
 
     /// <summary>Detiene el turno en curso (p. ej. al salir de la pantalla).</summary>
     public void Cancel()
@@ -94,6 +134,19 @@ public sealed partial class TalkViewModel(
     }
 
     public void Dispose() => Cancel();
+
+    private void AddLine(TranscriptLine line)
+    {
+        Transcript.Add(line);
+        if (line.IsUser)
+        {
+            LastHeard = line.Text;
+        }
+        else
+        {
+            LastReply = line.Text;
+        }
+    }
 
     /// <summary>
     /// Ejecuta el turno y, si Nido propone tareas o cosas hechas, abre la confirmación cuando el turno
@@ -109,13 +162,14 @@ public sealed partial class TalkViewModel(
 
         try
         {
+            _returningFromReview = true;
             var saved = await navigation.ReviewProposalAsync(proposal);
-            Transcript.Add(new TranscriptLine("Nido", saved?.Summary ?? "De acuerdo, no guardé nada.", false));
+            AddLine(new TranscriptLine("Nido", saved?.Summary ?? "De acuerdo, no guardé nada.", false));
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "Falló la confirmación de la propuesta.");
-            Transcript.Add(new TranscriptLine("Nido", "Uy, no pude abrir la confirmación. No guardé nada.", false));
+            AddLine(new TranscriptLine("Nido", "Uy, no pude abrir la confirmación. No guardé nada.", false));
         }
     }
 
@@ -141,13 +195,13 @@ public sealed partial class TalkViewModel(
             var result = await turn(progress, session.Token);
             if (!_replyShown)
             {
-                Transcript.Add(new TranscriptLine("Nido", result.ReplyText, false));
+                AddLine(new TranscriptLine("Nido", result.ReplyText, false));
             }
 
             if (result.SpeechOutputError is { } speechError)
             {
                 logger.LogWarning(speechError, "No se pudo leer la respuesta en voz alta.");
-                Transcript.Add(new TranscriptLine("Nido", $"No pude leerte la respuesta en voz alta. Detalle: {Describe(speechError)}", false));
+                AddLine(new TranscriptLine("Nido", $"No pude leerte la respuesta en voz alta. Detalle: {Describe(speechError)}", false));
             }
 
             return result;
@@ -161,7 +215,7 @@ public sealed partial class TalkViewModel(
         {
             // OrbState aún muestra la última fase alcanzada: dice en qué paso falló.
             logger.LogError(ex, "Falló el turno de voz.");
-            Transcript.Add(new TranscriptLine("Nido", $"Uy, algo falló con la voz {StepName(OrbState)}. Detalle: {Describe(ex)}", false));
+            AddLine(new TranscriptLine("Nido", $"Uy, algo falló con la voz {StepName(OrbState)}. Detalle: {Describe(ex)}", false));
             return null;
         }
         finally
@@ -195,11 +249,11 @@ public sealed partial class TalkViewModel(
 
             case VoicePhase.Thinking when update.Text is { } heard:
                 PartialTranscript = string.Empty;
-                Transcript.Add(new TranscriptLine("Tú", heard, true));
+                AddLine(new TranscriptLine("Tú", heard, true));
                 break;
 
             case VoicePhase.Speaking when update.Text is { } reply:
-                Transcript.Add(new TranscriptLine("Nido", reply, false));
+                AddLine(new TranscriptLine("Nido", reply, false));
                 _replyShown = true;
                 _ = PulseWhileSpeakingAsync();
                 break;

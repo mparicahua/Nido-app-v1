@@ -16,7 +16,14 @@ public sealed partial class TaskItemViewModel(Guid id, string title, string meta
 
     public bool HasMeta => Meta.Length > 0;
 
+    /// <summary>Color de la lista (tinta de su familia): punto de la línea secundaria y check relleno.</summary>
     public Color Accent { get; } = accent;
+
+    /// <summary>Columna de hora de la agenda: "09:30", "Ayer" o vacío.</summary>
+    public string TimeText { get; init; } = string.Empty;
+
+    /// <summary>Si la línea naranja "Ahora" va justo antes de esta tarea en la agenda.</summary>
+    public bool ShowNowBefore { get; init; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CheckFill))]
@@ -33,4 +40,30 @@ public sealed partial class TaskItemViewModel(Guid id, string title, string meta
 public sealed class TaskGroup(string title, IEnumerable<TaskItemViewModel> items) : List<TaskItemViewModel>(items)
 {
     public string Title { get; } = title;
+}
+
+/// <summary>Día de la tira semanal de "Hoy".</summary>
+public sealed record WeekDayViewModel(string Letter, string Number, bool IsToday, bool HasTasks)
+{
+    public bool IsOtherDay => !IsToday;
+}
+
+/// <summary>Chip para filtrar la agenda por lista ("Todas · 7", "Compras"…).</summary>
+public sealed partial class FilterChipViewModel(Guid? listId, string text, Color dot, Func<FilterChipViewModel, Task> onSelect)
+    : ObservableObject
+{
+    /// <summary>Lista que filtra, o <c>null</c> para "Todas".</summary>
+    public Guid? ListId { get; } = listId;
+
+    public string Text { get; } = text;
+
+    public Color Dot { get; } = dot;
+
+    public bool HasDot => ListId is not null;
+
+    [ObservableProperty]
+    public partial bool IsSelected { get; set; }
+
+    [RelayCommand]
+    private Task SelectAsync() => onSelect(this);
 }

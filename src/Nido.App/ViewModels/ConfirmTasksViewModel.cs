@@ -60,6 +60,9 @@ public sealed partial class ProposedTaskViewModel : ObservableObject
     public bool IsValid => !string.IsNullOrWhiteSpace(Title) && Title.Trim().Length <= TaskItem.MaxTitleLength;
 
     public ProposedTask ToConfirmed() => Proposed with { Title = Title.Trim() };
+
+    [RelayCommand]
+    private void ToggleSelected() => IsSelected = !IsSelected;
 }
 
 /// <summary>Pantalla "Entendí N tareas": revisar lo que entendió Nido antes de guardarlo.</summary>

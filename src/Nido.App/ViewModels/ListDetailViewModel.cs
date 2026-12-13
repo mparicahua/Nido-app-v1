@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
+using Nido.App.Services;
 using Nido.Core.Entities;
 using Nido.Core.UseCases.Lists;
 using Nido.Core.UseCases.Tasks;
@@ -14,12 +15,14 @@ public sealed partial class ListDetailViewModel(
     CreateTaskUseCase createTask,
     CompleteTaskUseCase completeTask,
     ReopenTaskUseCase reopenTask,
+    INavigationService navigation,
     TimeProvider timeProvider,
     ILogger<ListDetailViewModel> logger) : ObservableObject, IQueryAttributable
 {
     private Guid _listId;
 
-    public ObservableCollection<TaskItemViewModel> Items { get; } = [];
+    /// <summary>"Pendientes" y "Hechas".</summary>
+    public ObservableCollection<TaskGroup> Groups { get; } = [];
 
     [ObservableProperty]
     public partial string Title { get; set; } = string.Empty;
@@ -27,8 +30,15 @@ public sealed partial class ListDetailViewModel(
     [ObservableProperty]
     public partial string Icon { get; set; } = string.Empty;
 
+    /// <summary>Fondo pastel del encabezado y tinta de la lista.</summary>
+    [ObservableProperty]
+    public partial Color Background { get; set; } = Colors.Transparent;
+
     [ObservableProperty]
     public partial Color Accent { get; set; } = Colors.Orange;
+
+    [ObservableProperty]
+    public partial Color Deep { get; set; } = Colors.Black;
 
     [ObservableProperty]
     public partial string CountText { get; set; } = string.Empty;
@@ -54,16 +64,29 @@ public sealed partial class ListDetailViewModel(
 
             Title = list.Name;
             Icon = list.Icon;
-            Accent = Formatting.ParseColor(list.ColorHex);
+            var colors = CategoryPalette.For(list.ColorHex);
+            Background = colors.Pastel;
+            Accent = colors.Ink;
+            Deep = colors.Deep;
 
             var now = timeProvider.GetUtcNow();
-            Items.Clear();
-            foreach (var task in tasks)
+            Groups.Clear();
+            AddGroup("Pendientes", tasks.Where(t => !t.IsDone));
+            AddGroup("Hechas", tasks.Where(t => t.IsDone));
+
+            void AddGroup(string title, IEnumerable<TaskItem> items)
             {
-                var meta = task.IsDone
-                    ? $"Hecho {Formatting.DayAndTime(task.CompletedAt!.Value, now).ToLower(Formatting.Spanish)}"
-                    : task.DueAt is { } due ? Formatting.DayAndTime(due, now) : string.Empty;
-                Items.Add(new TaskItemViewModel(task.Id, task.Title, meta, Accent, task.IsDone, ToggleAsync));
+                var group = new TaskGroup(title, items.Select(task =>
+                {
+                    var meta = task.IsDone
+                        ? Formatting.DayAndTime(task.CompletedAt!.Value, now)
+                        : task.DueAt is { } due ? Formatting.DayAndTime(due, now) : string.Empty;
+                    return new TaskItemViewModel(task.Id, task.Title, meta, Accent, task.IsDone, ToggleAsync);
+                }));
+                if (group.Count > 0)
+                {
+                    Groups.Add(group);
+                }
             }
 
             var pending = tasks.Count(t => !t.IsDone);
@@ -74,6 +97,9 @@ public sealed partial class ListDetailViewModel(
             logger.LogError(ex, "No se pudo cargar la lista {ListId}.", _listId);
         }
     }
+
+    [RelayCommand]
+    private Task BackAsync() => navigation.GoBackAsync();
 
     private bool CanAddItem() => !string.IsNullOrWhiteSpace(NewItemText);
 

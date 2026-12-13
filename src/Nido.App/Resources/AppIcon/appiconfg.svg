@@ -1,14 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="456" height="456" viewBox="0 0 456 456">
   <defs>
     <radialGradient id="orb" cx="0.38" cy="0.35" r="0.75">
-      <stop offset="0" stop-color="#FFE2B8"/>
-      <stop offset="0.45" stop-color="#F2A65A"/>
-      <stop offset="1" stop-color="#E8735A"/>
+      <stop offset="0" stop-color="#FFE0CC"/>
+      <stop offset="0.45" stop-color="#F2703F"/>
+      <stop offset="1" stop-color="#6A4BE0"/>
     </radialGradient>
   </defs>
   <circle cx="228" cy="200" r="78" fill="url(#orb)"/>
-  <g fill="none" stroke="#B3A699" stroke-width="14" stroke-linecap="round">
+  <g fill="none" stroke="#CFC7D6" stroke-width="14" stroke-linecap="round">
     <path d="M118 246c30 52 190 52 220 0"/>
-    <path d="M138 282c34 30 146 30 180 0" stroke="#7A6E64"/>
+    <path d="M138 282c34 30 146 30 180 0" stroke="#8C8494"/>
   </g>
 </svg>

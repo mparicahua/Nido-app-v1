@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+    Barra inferior de Nido: una píldora oscura con Hoy, Listas, el micrófono al centro, Nido (el chat)
+    y Perfil. Va encima del contenido, al pie de cada pantalla principal.
+-->
+<ContentView
+    x:Class="Nido.App.Controls.BottomNav"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    HeightRequest="104"
+    VerticalOptions="End">
+
+    <Grid RowDefinitions="*,Auto">
+        <!-- Desvanecido para que la lista no se corte de golpe detrás de la barra -->
+        <BoxView
+            Grid.RowSpan="2"
+            Background="{DynamicResource NavFadeBrush}"
+            InputTransparent="True" />
+
+        <Border
+            Grid.Row="1"
+            Margin="16,0,16,18"
+            BackgroundColor="{DynamicResource NavBackground}"
+            HeightRequest="72"
+            Stroke="{DynamicResource NavStroke}"
+            StrokeShape="RoundRectangle 36"
+            StrokeThickness="1">
+            <Grid ColumnDefinitions="*,*,*,*,*">
+                <VerticalStackLayout
+                    x:Name="TodayItem"
+                    Grid.Column="0"
+                    SemanticProperties.Description="Hoy"
+                    Spacing="4"
+                    VerticalOptions="Center">
+                    <VerticalStackLayout.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnTodayTapped" />
+                    </VerticalStackLayout.GestureRecognizers>
+                    <Path
+                        x:Name="TodayIcon"
+                        Data="M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0 M12 2v2 M12 20v2 M4.9 4.9l1.4 1.4 M17.7 17.7l1.4 1.4 M2 12h2 M20 12h2 M4.9 19.1l1.4 -1.4 M17.7 6.3l1.4 -1.4"
+                        Style="{StaticResource StrokeIcon}" />
+                    <Label
+                        x:Name="TodayLabel"
+                        FontSize="11"
+                        HorizontalOptions="Center"
+                        Text="Hoy" />
+                </VerticalStackLayout>
+
+                <VerticalStackLayout
+                    x:Name="ListsItem"
+                    Grid.Column="1"
+                    SemanticProperties.Description="Listas"
+                    Spacing="4"
+                    VerticalOptions="Center">
+                    <VerticalStackLayout.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnListsTapped" />
+                    </VerticalStackLayout.GestureRecognizers>
+                    <Path
+                        x:Name="ListsIcon"
+                        Data="M9 6h11 M9 12h11 M9 18h11 M4 6h0.01 M4 12h0.01 M4 18h0.01"
+                        Style="{StaticResource StrokeIcon}" />
+                    <Label
+                        x:Name="ListsLabel"
+                        FontSize="11"
+                        HorizontalOptions="Center"
+                        Text="Listas" />
+                </VerticalStackLayout>
+
+                <VerticalStackLayout
+                    x:Name="AssistantItem"
+                    Grid.Column="3"
+                    SemanticProperties.Description="Preguntarle a Nido"
+                    Spacing="4"
+                    VerticalOptions="Center">
+                    <VerticalStackLayout.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnAssistantTapped" />
+                    </VerticalStackLayout.GestureRecognizers>
+                    <Path
+                        x:Name="AssistantIcon"
+                        Data="M4 5h16v11H9l-5 4z"
+                        Style="{StaticResource StrokeIcon}" />
+                    <Label
+                        x:Name="AssistantLabel"
+                        FontSize="11"
+                        HorizontalOptions="Center"
+                        Text="Nido" />
+                </VerticalStackLayout>
+
+                <VerticalStackLayout
+                    x:Name="ProfileItem"
+                    Grid.Column="4"
+                    SemanticProperties.Description="Perfil y ajustes"
+                    Spacing="4"
+                    VerticalOptions="Center">
+                    <VerticalStackLayout.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnProfileTapped" />
+                    </VerticalStackLayout.GestureRecognizers>
+                    <Path
+                        x:Name="ProfileIcon"
+                        Data="M8 8a4 4 0 1 0 8 0a4 4 0 1 0 -8 0 M4 21a8 8 0 0 1 16 0"
+                        Style="{StaticResource StrokeIcon}" />
+                    <Label
+                        x:Name="ProfileLabel"
+                        FontSize="11"
+                        HorizontalOptions="Center"
+                        Text="Perfil" />
+                </VerticalStackLayout>
+            </Grid>
+        </Border>
+
+        <!-- Micrófono: sobresale de la barra, como en el diseño -->
+        <Border
+            Grid.Row="1"
+            Margin="0,0,0,42"
+            BackgroundColor="{StaticResource Orange}"
+            HeightRequest="64"
+            HorizontalOptions="Center"
+            SemanticProperties.Description="Hablar con Nido"
+            Stroke="{DynamicResource PageBackground}"
+            StrokeShape="Ellipse"
+            StrokeThickness="5"
+            VerticalOptions="End"
+            WidthRequest="64">
+            <Border.Shadow>
+                <Shadow
+                    Brush="{StaticResource Orange}"
+                    Opacity="0.35"
+                    Radius="24"
+                    Offset="0,10" />
+            </Border.Shadow>
+            <Border.GestureRecognizers>
+                <TapGestureRecognizer Tapped="OnTalkTapped" />
+            </Border.GestureRecognizers>
+            <Path
+                Data="M12 3a3 3 0 0 0 -3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0 -3 -3z M5 11a7 7 0 0 0 14 0 M12 18v3"
+                HeightRequest="26"
+                Stroke="{DynamicResource FabText}"
+                StrokeThickness="2"
+                Style="{StaticResource StrokeIcon}"
+                WidthRequest="26" />
+        </Border>
+    </Grid>
+</ContentView>

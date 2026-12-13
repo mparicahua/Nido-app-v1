@@ -71,10 +71,12 @@ src/
     DependencyInjection.cs
   Nido.App/
     Views/             TodayPage, TalkPage, ListsPage, ListDetailPage, AssistantPage,
-                       ConfirmTasksPage, SettingsPage, TaskRowView
-    ViewModels/        Un ViewModel por pantalla + modelos de fila
-    Controls/          OrbView (SKCanvasView) y OrbRenderer (dibujo puro con SkiaSharp)
-    Services/          AppInitializer, IDialogService, INavigationService, SecureApiKeyStore
+                       ConfirmTasksPage, SettingsPage (Perfil), TaskRowView
+    ViewModels/        Un ViewModel por pantalla + modelos de fila; CategoryPalette
+    Controls/          BottomNav (barra inferior con el micrófono), OrbView (SKCanvasView) y
+                       OrbRenderer (dibujo puro con SkiaSharp)
+    Resources/Styles/  Colors.xaml (fijos), LightTheme.xaml / DarkTheme.xaml, Styles.xaml
+    Services/          AppInitializer, ThemeService, IDialogService, INavigationService, SecureApiKeyStore
       Voice/           MauiSpeechOutput (TTS), UnsupportedSpeechInput
     Platforms/Android/
       Voice/           AndroidSpeechInput + SpeechListener (SpeechRecognizer nativo)
@@ -86,12 +88,16 @@ tests/
 
 | Pantalla | Qué muestra | Datos |
 |---|---|---|
-| **Hoy** | Saludo, progreso del día y tareas agrupadas (atrasadas, para hoy, cuando puedas, hechas hoy) | SQLite (datos de demo) |
-| **Hablar** | Orbe animado con 4 estados, texto parcial mientras hablas, transcripción, sugerencias y opción de respuesta hablada | **Voz real**: reconocimiento nativo de Android y síntesis de voz; respuesta de `NidoAssistant` |
-| **Listas** | Tarjetas por lista con avance; detalle con alta de elementos | SQLite |
-| **Asistente** | Chat escrito con Nido | `NidoAssistant` (Gemini o reglas locales) |
+| **Hoy** | Saludo, titular del día, los próximos 7 días, "Resumen de Nido" (se puede escuchar), filtro por lista y agenda con la línea "Ahora" | `GetTodayUseCase`, `GetWeekUseCase` |
+| **Hablar** | Pantalla oscura que empieza a escuchar al abrirse: lo que dijiste en grande, orbe, respuesta de Nido, sugerencias; ✕ vuelve, ✓ abre la conversación | **Voz real**: reconocimiento nativo de Android y síntesis de voz; respuesta de `NidoAssistant` |
+| **Listas** | "Tus listas": tarjetas pastel por categoría con sus pendientes; detalle con casillas por sección y alta de elementos | SQLite |
+| **Nido (chat)** | Conversación escrita con Nido, con micrófono para pasar a la voz | `NidoAssistant` (Gemini o reglas locales) |
 | **Confirmar** | "Entendí N tareas": lo que Nido entendió, editable, antes de guardarlo | `TaskProposal` → `ApplyTaskProposalUseCase` |
-| **Ajustes** | Pegar o borrar la clave de Gemini; estado y nota de privacidad | `SecureStorage` |
+| **Perfil** | El día en números, tema (Claro, Oscuro, Auto), clave de Gemini y privacidad | `SecureStorage`, `Preferences` |
+
+La barra inferior (Hoy, Listas, micrófono, Nido, Perfil) es propia (`Controls/BottomNav`): la de
+Shell no admite el botón central elevado del diseño. El diseño trae además "Capturar" (fotos),
+que todavía no existe; su lugar lo ocupa Perfil.
 
 El orbe se dibuja en `OrbRenderer`, que no depende de MAUI. Su contorno es un círculo deformado por
 tres ondas senoidales; cada estado (`Idle`, `Listening`, `Thinking`, `Speaking`) cambia amplitud,

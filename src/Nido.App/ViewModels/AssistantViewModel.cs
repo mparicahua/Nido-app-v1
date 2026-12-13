@@ -68,7 +68,10 @@ public sealed partial class AssistantViewModel : ObservableObject
     private Task UseSuggestionAsync(string suggestion) => IsThinking ? Task.CompletedTask : AskAsync(suggestion);
 
     [RelayCommand]
-    private Task OpenSettingsAsync() => _navigation.GoToSettingsAsync();
+    private Task BackAsync() => _navigation.GoToTabAsync(AppShell.LastTab);
+
+    [RelayCommand]
+    private Task TalkAsync() => _navigation.GoToTabAsync(AppRoutes.Talk);
 
     private async Task AskAsync(string text)
     {

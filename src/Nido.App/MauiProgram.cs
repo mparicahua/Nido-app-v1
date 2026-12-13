@@ -27,8 +27,13 @@ public static class MauiProgram
             .UseSkiaSharp()
             .ConfigureFonts(fonts =>
             {
-                fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");
-                fonts.AddFont("OpenSans-Semibold.ttf", "OpenSansSemibold");
+                // Diseño de Nido: Hanken Grotesk para el texto e Instrument Serif para los titulares.
+                fonts.AddFont("HankenGrotesk-Regular.ttf", "Hanken");
+                fonts.AddFont("HankenGrotesk-Medium.ttf", "HankenMedium");
+                fonts.AddFont("HankenGrotesk-SemiBold.ttf", "HankenSemiBold");
+                fonts.AddFont("HankenGrotesk-Bold.ttf", "HankenBold");
+                fonts.AddFont("InstrumentSerif-Regular.ttf", "Serif");
+                fonts.AddFont("InstrumentSerif-Italic.ttf", "SerifItalic");
             });
 
 #if DEBUG
@@ -54,6 +59,7 @@ public static class MauiProgram
         services.AddTransient<ReopenTaskUseCase>();
         services.AddTransient<DeleteTaskUseCase>();
         services.AddTransient<GetTodayUseCase>();
+        services.AddTransient<GetWeekUseCase>();
         services.AddTransient<CreateListUseCase>();
         services.AddTransient<GetListsOverviewUseCase>();
         services.AddTransient<GetListDetailUseCase>();
@@ -74,6 +80,8 @@ public static class MauiProgram
     private static IServiceCollection AddNidoPresentation(this IServiceCollection services)
     {
         services.AddSingleton<AppInitializer>();
+        services.AddSingleton(Preferences.Default);
+        services.AddSingleton<ThemeService>();
         services.AddSingleton<IDialogService, ShellDialogService>();
         services.AddSingleton<INavigationService, ShellNavigationService>();
         services.AddSingleton(Launcher.Default);

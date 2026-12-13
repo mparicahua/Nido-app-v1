@@ -8,7 +8,10 @@ using Nido.Core.UseCases.Lists;
 
 namespace Nido.App.ViewModels;
 
-public sealed record ListCardViewModel(Guid Id, string Icon, string Name, Color Accent, string CountText, double Progress);
+/// <summary>Tarjeta pastel de una lista.</summary>
+/// <param name="Count">Pendientes, en grande.</param>
+/// <param name="Subtitle">"3 hechas de 7", "Vacía"…</param>
+public sealed record ListCardViewModel(Guid Id, string Icon, string Name, string Count, string Subtitle, Color Background, Color Deep);
 
 /// <summary>Pantalla "Listas": tarjetas con el avance de cada lista.</summary>
 public sealed partial class ListsViewModel(
@@ -19,8 +22,6 @@ public sealed partial class ListsViewModel(
     INavigationService navigation,
     ILogger<ListsViewModel> logger) : ObservableObject
 {
-    private static readonly string[] Palette = ["#F2A65A", "#6CC3B5", "#8E9BFF", "#E58FA8", "#E8735A"];
-
     public ObservableCollection<ListCardViewModel> Lists { get; } = [];
 
     [ObservableProperty]
@@ -40,15 +41,22 @@ public sealed partial class ListsViewModel(
             Lists.Clear();
             foreach (var s in summaries)
             {
-                var count = s.TotalCount == 0
+                var subtitle = s.TotalCount == 0
                     ? "Vacía"
-                    : $"{Formatting.Plural(s.PendingCount, "pendiente", "pendientes")} · {s.TotalCount} en total";
-                var progress = s.TotalCount == 0 ? 0 : (double)s.DoneCount / s.TotalCount;
-                Lists.Add(new ListCardViewModel(s.List.Id, s.List.Icon, s.List.Name, Formatting.ParseColor(s.List.ColorHex), count, progress));
+                    : s.PendingCount == 0 ? "Todo hecho" : $"{(s.PendingCount == 1 ? "pendiente" : "pendientes")} · {s.DoneCount} {(s.DoneCount == 1 ? "hecha" : "hechas")}";
+                var colors = CategoryPalette.For(s.List.ColorHex);
+                Lists.Add(new ListCardViewModel(
+                    s.List.Id,
+                    s.List.Icon,
+                    s.List.Name,
+                    s.PendingCount.ToString(Formatting.Spanish),
+                    subtitle,
+                    colors.Pastel,
+                    colors.Deep));
             }
 
             var pending = summaries.Sum(s => s.PendingCount);
-            SummaryText = $"{Formatting.Plural(summaries.Count, "lista", "listas")} · {Formatting.Plural(pending, "cosa pendiente", "cosas pendientes")}";
+            SummaryText = $"{Formatting.Plural(summaries.Count, "categoría", "categorías")} · {Formatting.Plural(pending, "pendiente", "pendientes")}";
         }
         catch (Exception ex)
         {
@@ -66,7 +74,7 @@ public sealed partial class ListsViewModel(
     [RelayCommand]
     private async Task CreateListAsync()
     {
-        var name = await dialogs.PromptAsync("Nueva lista", "¿Cómo se llama?", "Ej.: Farmacia");
+        var name = await dialogs.PromptAsync("Nueva categoría", "¿Cómo se llama?", "Ej.: Farmacia");
         if (string.IsNullOrWhiteSpace(name))
         {
             return;
@@ -74,7 +82,7 @@ public sealed partial class ListsViewModel(
 
         try
         {
-            await createList.ExecuteAsync(new CreateListCommand(name, "📝", Palette[Lists.Count % Palette.Length]));
+            await createList.ExecuteAsync(new CreateListCommand(name, "📝", CategoryPalette.NewListColors[Lists.Count % CategoryPalette.NewListColors.Count]));
             await LoadAsync();
         }
         catch (DomainException ex)

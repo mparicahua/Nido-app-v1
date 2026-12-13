@@ -1,83 +1,152 @@
 <?xml version="1.0" encoding="utf-8" ?>
+<!-- "Tus listas": tarjetas pastel de dos en dos, con los pendientes de cada categoría. -->
 <ContentPage
     x:Class="Nido.App.Views.ListsPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:controls="clr-namespace:Nido.App.Controls"
     xmlns:vm="clr-namespace:Nido.App.ViewModels"
     Title="Listas"
     x:DataType="vm:ListsViewModel">
 
-    <RefreshView Command="{Binding LoadCommand}" IsRefreshing="{Binding IsRefreshing}">
-        <CollectionView
-            Margin="12,0"
-            ItemsSource="{Binding Lists}"
-            SelectionMode="None">
+    <Grid>
+        <RefreshView Command="{Binding LoadCommand}" IsRefreshing="{Binding IsRefreshing}">
+            <CollectionView
+                Margin="14,0"
+                ItemsSource="{Binding Lists}"
+                SelectionMode="None">
 
-            <CollectionView.ItemsLayout>
-                <GridItemsLayout
-                    HorizontalItemSpacing="0"
-                    Orientation="Vertical"
-                    Span="2"
-                    VerticalItemSpacing="0" />
-            </CollectionView.ItemsLayout>
+                <CollectionView.ItemsLayout>
+                    <GridItemsLayout
+                        HorizontalItemSpacing="0"
+                        Orientation="Vertical"
+                        Span="2"
+                        VerticalItemSpacing="0" />
+                </CollectionView.ItemsLayout>
 
-            <CollectionView.Header>
-                <Grid
-                    Padding="12,36,12,16"
-                    ColumnDefinitions="*,Auto"
-                    RowDefinitions="Auto,Auto">
-                    <Label Style="{StaticResource ScreenTitle}" Text="Listas" />
-                    <Label
-                        Grid.Row="1"
-                        Style="{StaticResource Caption}"
-                        Text="{Binding SummaryText}" />
-                    <Button
-                        Grid.RowSpan="2"
-                        Grid.Column="1"
-                        Command="{Binding CreateListCommand}"
-                        Style="{StaticResource GhostButton}"
-                        Text="＋ Nueva"
-                        VerticalOptions="Center" />
-                </Grid>
-            </CollectionView.Header>
+                <CollectionView.Header>
+                    <Grid
+                        Padding="6,28,6,18"
+                        ColumnDefinitions="*,Auto"
+                        RowDefinitions="Auto,Auto">
+                        <Label
+                            FontFamily="Serif"
+                            FontSize="44"
+                            Text="Tus listas" />
+                        <Label
+                            Grid.Row="1"
+                            Style="{StaticResource Caption}"
+                            Text="{Binding SummaryText}" />
+                        <Border
+                            Grid.RowSpan="2"
+                            Grid.Column="1"
+                            BackgroundColor="{DynamicResource InverseBackground}"
+                            HeightRequest="48"
+                            SemanticProperties.Description="Nueva categoría"
+                            StrokeShape="Ellipse"
+                            VerticalOptions="Center"
+                            WidthRequest="48">
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding CreateListCommand}" />
+                            </Border.GestureRecognizers>
+                            <Path
+                                Data="M12 5v14 M5 12h14"
+                                Stroke="{DynamicResource InverseText}"
+                                StrokeThickness="2"
+                                Style="{StaticResource StrokeIcon}" />
+                        </Border>
+                    </Grid>
+                </CollectionView.Header>
 
-            <CollectionView.ItemTemplate>
-                <DataTemplate x:DataType="vm:ListCardViewModel">
-                    <Border
-                        Margin="6"
-                        Padding="16"
-                        Style="{StaticResource Card}">
-                        <Border.GestureRecognizers>
-                            <TapGestureRecognizer Command="{Binding OpenListCommand, Source={RelativeSource AncestorType={x:Type vm:ListsViewModel}}, x:DataType=vm:ListsViewModel}" CommandParameter="{Binding .}" />
-                        </Border.GestureRecognizers>
-                        <VerticalStackLayout Spacing="6">
-                            <Border
-                                BackgroundColor="{StaticResource SurfaceRaised}"
-                                HeightRequest="48"
-                                HorizontalOptions="Start"
-                                StrokeShape="RoundRectangle 14"
-                                WidthRequest="48">
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ListCardViewModel">
+                        <Border
+                            Margin="6"
+                            Padding="16,14"
+                            BackgroundColor="{Binding Background}"
+                            HeightRequest="124"
+                            StrokeShape="RoundRectangle 22">
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding OpenListCommand, Source={RelativeSource AncestorType={x:Type vm:ListsViewModel}}, x:DataType=vm:ListsViewModel}" CommandParameter="{Binding .}" />
+                            </Border.GestureRecognizers>
+                            <Grid ColumnDefinitions="*,Auto" RowDefinitions="*,Auto,Auto">
+                                <Border
+                                    BackgroundColor="{DynamicResource IconTile}"
+                                    HeightRequest="40"
+                                    HorizontalOptions="Start"
+                                    StrokeShape="RoundRectangle 12"
+                                    VerticalOptions="Start"
+                                    WidthRequest="40">
+                                    <Label
+                                        FontSize="20"
+                                        HorizontalOptions="Center"
+                                        Text="{Binding Icon}"
+                                        VerticalOptions="Center" />
+                                </Border>
                                 <Label
-                                    FontSize="24"
-                                    HorizontalOptions="Center"
-                                    Text="{Binding Icon}"
+                                    Grid.Column="1"
+                                    Margin="0,-6,0,0"
+                                    FontFamily="Serif"
+                                    FontSize="32"
+                                    Text="{Binding Count}"
+                                    TextColor="{DynamicResource TextPrimary}"
+                                    VerticalOptions="Start" />
+                                <Label
+                                    Grid.Row="1"
+                                    Grid.ColumnSpan="2"
+                                    FontFamily="HankenBold"
+                                    FontSize="15"
+                                    LineBreakMode="TailTruncation"
+                                    Text="{Binding Name}" />
+                                <Label
+                                    Grid.Row="2"
+                                    Grid.ColumnSpan="2"
+                                    FontSize="12"
+                                    LineBreakMode="TailTruncation"
+                                    Text="{Binding Subtitle}"
+                                    TextColor="{Binding Deep}" />
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+
+                <CollectionView.Footer>
+                    <VerticalStackLayout Padding="6,6,6,130">
+                        <!-- Nueva categoría -->
+                        <Border
+                            Padding="16"
+                            BackgroundColor="Transparent"
+                            HeightRequest="64"
+                            Stroke="{DynamicResource CheckStroke}"
+                            StrokeDashArray="5,4"
+                            StrokeShape="RoundRectangle 22"
+                            StrokeThickness="1.5">
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding CreateListCommand}" />
+                            </Border.GestureRecognizers>
+                            <HorizontalStackLayout
+                                HorizontalOptions="Center"
+                                Spacing="8"
+                                VerticalOptions="Center">
+                                <Path
+                                    Data="M12 5v14 M5 12h14"
+                                    HeightRequest="18"
+                                    Stroke="{DynamicResource TextMuted}"
+                                    Style="{StaticResource StrokeIcon}"
+                                    WidthRequest="18" />
+                                <Label
+                                    FontFamily="HankenSemiBold"
+                                    FontSize="14"
+                                    Text="Nueva categoría"
+                                    TextColor="{DynamicResource TextMuted}"
                                     VerticalOptions="Center" />
-                            </Border>
-                            <Label
-                                Margin="0,8,0,0"
-                                FontFamily="OpenSansSemibold"
-                                FontSize="17"
-                                Text="{Binding Name}" />
-                            <Label Style="{StaticResource Caption}" Text="{Binding CountText}" />
-                            <ProgressBar
-                                Margin="0,6,0,0"
-                                HeightRequest="6"
-                                Progress="{Binding Progress}"
-                                ProgressColor="{Binding Accent}" />
-                        </VerticalStackLayout>
-                    </Border>
-                </DataTemplate>
-            </CollectionView.ItemTemplate>
-        </CollectionView>
-    </RefreshView>
+                            </HorizontalStackLayout>
+                        </Border>
+                    </VerticalStackLayout>
+                </CollectionView.Footer>
+            </CollectionView>
+        </RefreshView>
+
+        <controls:BottomNav Current="lists" />
+    </Grid>
 </ContentPage>

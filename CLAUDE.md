@@ -85,7 +85,16 @@ documentación, mensajes de excepción y nombres de pruebas descriptivos en **es
   `[RelayCommand]` para comandos.
 - Todas las páginas y plantillas declaran `x:DataType` (bindings compilados). Para comandos del
   ViewModel de la página dentro de una plantilla: `Source={RelativeSource AncestorType={x:Type vm:…}}, x:DataType=vm:…`.
-- Colores y estilos solo desde `Resources/Styles/Colors.xaml` y `Styles.xaml`; tema oscuro único.
+- Diseño en `docs/diseno/` (HTML y capturas). Temas claro y oscuro: los colores que cambian con el
+  tema viven en `Resources/Styles/LightTheme.xaml` y `DarkTheme.xaml` y se usan **siempre** con
+  `DynamicResource`; los fijos (naranja, orbe, pantalla de voz) en `Colors.xaml` con `StaticResource`.
+  `ThemeService` aplica la preferencia de Perfil (Claro, Oscuro o Auto). Nunca escribas colores
+  sueltos en las vistas; los colores de las listas salen de `CategoryPalette` (cinco familias).
+- Letras: `Hanken`/`HankenMedium`/`HankenSemiBold`/`HankenBold` para el texto y `Serif`/`SerifItalic`
+  (Instrument Serif) para titulares. Licencias en `docs/licencias/fuentes-OFL.txt`.
+- Iconos: trazos `Path` con el estilo `StrokeIcon` (datos de 24 × 24 del diseño), no imágenes.
+- La barra inferior es `Controls/BottomNav` (la de Shell va oculta): cada pantalla principal la
+  pone al final de su `Grid` con `Current="today|lists|profile"`.
 - Las páginas reciben su ViewModel por constructor y cargan datos en `OnAppearing`.
 - Los ViewModels esperan `AppInitializer.EnsureInitializedAsync()` antes de leer datos.
 
@@ -120,7 +129,7 @@ documentación, mensajes de excepción y nombres de pruebas descriptivos en **es
 
 - **Sin claves ni secretos en el código ni en el repo** (Supabase, Gemini, keystores). La clave de
   Gemini por defecto llega al compilar desde la variable `NIDO_GEMINI_API_KEY` (en CI, el secreto
-  `GEMINI_API_KEY`) como `AssemblyMetadata`; la del usuario (Ajustes, `SecureStorage`) tiene
+  `GEMINI_API_KEY`) como `AssemblyMetadata`; la del usuario (Perfil, `SecureStorage`) tiene
   prioridad. Sin la variable, todo compila y funciona con reglas locales.
 - Sin sincronización todavía: el plan está en `docs/arquitectura.md` §7; respeta `is_dirty`,
   `updated_at` y el borrado lógico para no romperlo.

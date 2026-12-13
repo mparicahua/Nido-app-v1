@@ -109,6 +109,25 @@ public class TaskUseCaseTests
         Assert.Equal(0, today.Progress);
     }
 
+    [Fact]
+    public async Task GetWeek_CuentaPendientesPorDiaDesdeHoy()
+    {
+        Add("Atrasada", TestClock.LocalAt(-1, 19));
+        Add("Hoy temprano", TestClock.LocalAt(0, 8));
+        Add("Hoy tarde", TestClock.LocalAt(0, 22));
+        Add("Pasado mañana", TestClock.LocalAt(2, 9));
+        Add("Fuera de la semana", TestClock.LocalAt(7, 9));
+        var done = Add("Hecha", TestClock.LocalAt(1, 9));
+        done.Complete(Guid.NewGuid(), _clock.GetUtcNow());
+
+        var week = await new GetWeekUseCase(_store, _clock).ExecuteAsync();
+
+        Assert.Equal(7, week.Count);
+        Assert.True(week[0].IsToday);
+        Assert.Equal(new DateOnly(2026, 12, 13), week[0].Date);
+        Assert.Equal([2, 0, 1, 0, 0, 0, 0], week.Select(d => d.PendingCount));
+    }
+
     private TaskItem Add(string title, DateTimeOffset? dueAt)
     {
         var task = TaskItem.Create(Guid.NewGuid(), title, _clock.GetUtcNow().AddDays(-2), dueAt: dueAt);
