@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Nido.App.Controls;
 using Nido.App.Services;
+using Nido.Core.Abstractions;
 using Nido.Core.UseCases.Voice;
 
 namespace Nido.App.ViewModels;
@@ -24,6 +25,7 @@ public sealed partial class TalkViewModel(
     private const string Greeting = "Dime algo, por ejemplo «agrega pan y leche a compras» o «ya compré aceite».";
 
     private CancellationTokenSource? _turn;
+    private ChatMessage? _lastReply;
     private bool _replyShown;
     private bool _returningFromReview;
 
@@ -137,9 +139,9 @@ public sealed partial class TalkViewModel(
         LastHeard = text;
     }
 
-    private void NidoSaid(string text)
+    private void NidoSaid(string text, IReadOnlyList<ReplyBlock>? blocks = null)
     {
-        conversation.AddNido(text);
+        _lastReply = conversation.AddNido(text, blocks);
         LastReply = text;
     }
 
@@ -191,7 +193,12 @@ public sealed partial class TalkViewModel(
             var result = await turn(progress, session.Token);
             if (!_replyShown)
             {
-                NidoSaid(result.ReplyText);
+                NidoSaid(result.ReplyText, result.Blocks);
+            }
+            else if (_lastReply is { } shown)
+            {
+                // La respuesta se mostró al empezar a leerla; las casillas llegan con el resultado.
+                conversation.AttachBlocks(shown, result.Blocks);
             }
 
             if (result.SpeechOutputError is { } speechError)

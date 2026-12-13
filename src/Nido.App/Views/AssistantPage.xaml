@@ -22,11 +22,89 @@
                     HeightRequest="22"
                     VerticalOptions="Start"
                     WidthRequest="22" />
-                <Label
-                    Grid.Column="1"
-                    FontSize="15"
-                    LineHeight="1.25"
-                    Text="{Binding Text}" />
+                <VerticalStackLayout Grid.Column="1" Spacing="10">
+                    <Label
+                        FontSize="15"
+                        LineHeight="1.25"
+                        Text="{Binding Text}" />
+
+                    <!-- Casillas: tocar una marca la tarea como hecha (o la vuelve a pendiente) -->
+                    <Border
+                        Padding="14,6"
+                        IsVisible="{Binding HasChecklist}"
+                        Style="{StaticResource Card}">
+                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding Checklist}">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="vm:ChecklistEntryViewModel">
+                                    <Grid
+                                        Padding="0,8"
+                                        ColumnDefinitions="Auto,*"
+                                        ColumnSpacing="12">
+                                        <Grid.GestureRecognizers>
+                                            <TapGestureRecognizer Command="{Binding ToggleEntryCommand, Source={RelativeSource AncestorType={x:Type vm:AssistantViewModel}}, x:DataType=vm:AssistantViewModel}" CommandParameter="{Binding .}" />
+                                        </Grid.GestureRecognizers>
+                                        <Border SemanticProperties.Description="Marcar como hecha" Style="{StaticResource CheckCircle}">
+                                            <Border.Triggers>
+                                                <DataTrigger
+                                                    Binding="{Binding IsDone}"
+                                                    TargetType="Border"
+                                                    Value="True">
+                                                    <Setter Property="StrokeThickness" Value="0" />
+                                                    <Setter Property="BackgroundColor" Value="{StaticResource Orange}" />
+                                                </DataTrigger>
+                                            </Border.Triggers>
+                                            <Path
+                                                Data="M5 12l5 5L19 7"
+                                                HeightRequest="14"
+                                                IsVisible="{Binding IsDone}"
+                                                Stroke="White"
+                                                StrokeThickness="2.4"
+                                                Style="{StaticResource StrokeIcon}"
+                                                WidthRequest="14" />
+                                        </Border>
+                                        <VerticalStackLayout
+                                            Grid.Column="1"
+                                            Spacing="2"
+                                            VerticalOptions="Center">
+                                            <Label Style="{StaticResource BodyStrong}" Text="{Binding Title}">
+                                                <Label.Triggers>
+                                                    <DataTrigger
+                                                        Binding="{Binding IsDone}"
+                                                        TargetType="Label"
+                                                        Value="True">
+                                                        <Setter Property="TextDecorations" Value="Strikethrough" />
+                                                        <Setter Property="TextColor" Value="{DynamicResource TextFaint}" />
+                                                    </DataTrigger>
+                                                </Label.Triggers>
+                                            </Label>
+                                            <Label
+                                                IsVisible="{Binding HasDetail}"
+                                                Style="{StaticResource Caption}"
+                                                Text="{Binding Detail}" />
+                                        </VerticalStackLayout>
+                                    </Grid>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <!-- Opciones: tocar una la envía -->
+                    <FlexLayout
+                        BindableLayout.ItemsSource="{Binding Options}"
+                        IsVisible="{Binding HasOptions}"
+                        Wrap="Wrap">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <Border Margin="0,0,8,8" Style="{StaticResource Chip}">
+                                    <Border.GestureRecognizers>
+                                        <TapGestureRecognizer Command="{Binding ChooseOptionCommand, Source={RelativeSource AncestorType={x:Type vm:AssistantViewModel}}, x:DataType=vm:AssistantViewModel}" CommandParameter="{Binding .}" />
+                                    </Border.GestureRecognizers>
+                                    <Label Style="{StaticResource ChipLabel}" Text="{Binding .}" />
+                                </Border>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </FlexLayout>
+                </VerticalStackLayout>
             </Grid>
         </DataTemplate>
 

@@ -269,16 +269,21 @@ Se llama a `models/{modelo}:generateContent` con `responseMimeType: application/
 
 ```json
 {
-  "intent": "create_tasks | log_done | ask_history | save_memory | recall_memory | unknown",
+  "intent": "create_tasks | log_done | ask_history | save_memory | recall_memory | query_pending | edit_task | delete_tasks | chat | unknown",
   "tasks": [{ "title": "Pan", "list": "Compras", "due_date": "2026-12-14", "due_time": "18:30" }],
   "query": "aceite",
-  "memory": "Las llaves están en el cajón azul"
+  "memory": "Las llaves están en el cajón azul",
+  "list": "Compras",
+  "day": "2026-12-14",
+  "reply": "¡Hola! ¿Qué hacemos hoy?",
+  "options": ["Ver mis pendientes"]
 }
 ```
 
-- Las instrucciones del sistema incluyen la **fecha de hoy** (para "mañana", "el viernes") y los
-  **nombres de las listas** (para asignar "al súper" a la lista correcta). Nada más del usuario
-  se envía: ni tareas, ni historial, ni recuerdos.
+- Las instrucciones del sistema incluyen la **fecha de hoy** (para "mañana", "el viernes"), los
+  **nombres de las listas** (para asignar "al súper" a la lista correcta) y las **últimas frases
+  de la conversación** (hasta 6 de los últimos 30 minutos, para entender "bórrala"). No se envían
+  la lista de tareas, el historial ni los recuerdos; solo lo que ya se dijo en la conversación.
 - La respuesta se lee con `JsonDocument` sin confiar en ella: intención desconocida, fechas
   inválidas o títulos vacíos se descartan, y hay un máximo de 20 tareas.
 - El modelo por defecto es `gemini-flash-latest` (alias del Flash vigente); se cambia en
@@ -303,6 +308,18 @@ aceite?"), con "cuándo…", "la última vez…" o "… o no", es `ask_history`.
 
 La coincidencia busca tareas **pendientes** cuyo título normalizado contiene el término
 (`FindPendingByTitleAsync`); gana el título exacto y, si no, el más corto.
+
+### Consultar, cambiar y borrar
+
+| Intención | Qué hace | Ejemplo |
+|---|---|---|
+| `query_pending` | Responde al momento con lo pendiente de una lista (`list`), de un día (`day`, hoy incluye lo atrasado) o todo. El chat muestra **casillas**: tocarlas marca la tarea como hecha o la reabre | "Tienes 2 pendientes en Compras: pan y leche." |
+| `edit_task` | Busca la tarea (`query`) entre las pendientes y propone `Update` con título, lista o fecha nuevos. Si solo cambia la hora, conserva el día | "¿Cambio «Pan»? Se llamará «Pan integral»." |
+| `delete_tasks` | Propone `Delete` (borrado lógico) para cada tarea que encuentra y dice cuáles no | "¿Borro 2 tareas: pan y leche?" |
+| `chat` | Gemini responde con sus palabras (`reply`) y, si pregunta algo, con **opciones** que se tocan en el chat | "¡Hola! ¿En qué te ayudo?" |
+
+Cambiar y borrar pasan por la misma confirmación que crear: nada se modifica hasta que el usuario
+toca Guardar o Borrar. Cuando Nido no entiende, el chat ofrece opciones para empezar.
 
 ### La clave de Gemini
 

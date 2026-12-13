@@ -112,8 +112,11 @@ documentación, mensajes de excepción y nombres de pruebas descriptivos en **es
 - Gemini solo traduce la frase a `UtteranceInterpretation`: la lógica (qué guardar, qué responder)
   vive en Core. Una intención nueva = valor en `AssistantIntent` + esquema en `GeminiProtocol` +
   regla local + pruebas.
-- Tareas nuevas y cosas hechas **no se guardan desde el asistente**: se devuelven como
+- Tareas nuevas, cosas hechas, cambios y borrados **no se guardan desde el asistente**: se devuelven como
   `TaskProposal`, se confirman en `ConfirmTasksPage` y se aplican con `ApplyTaskProposalUseCase`.
+- `AssistantReply.Blocks` lleva lo que el chat muestra bajo el texto: `ChecklistBlock` (casillas
+  que completan o reabren tareas) y `OptionsBlock` (respuestas que se tocan). La voz solo lee el texto,
+  así que el texto debe bastar por sí solo.
 - JSON con `JsonNode`/`JsonDocument` (nada de serialización por reflexión: el APK se recorta).
 - **Un solo cerebro**: el chat y la voz usan el mismo `IAssistant`. La voz solo convierte voz↔texto
   (`VoiceTurnUseCase`). `ConversationMemory` (Core, singleton) guarda las últimas frases para que

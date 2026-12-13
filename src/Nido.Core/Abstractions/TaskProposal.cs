@@ -13,18 +13,28 @@ public enum ProposedTaskKind
 
     /// <summary>Registrar como hecho algo que no estaba en la lista (se crea ya hecho).</summary>
     LogDoneNew = 2,
+
+    /// <summary>Cambiar título, lista o fecha de una tarea que ya existe.</summary>
+    Update = 3,
+
+    /// <summary>Borrar una tarea que ya existe.</summary>
+    Delete = 4,
 }
 
 /// <summary>Un elemento que el asistente propone guardar.</summary>
-/// <param name="TaskId">Tarea existente (solo para <see cref="ProposedTaskKind.CompleteExisting"/>).</param>
+/// <param name="Title">Título; para <see cref="ProposedTaskKind.Update"/>, el título nuevo.</param>
+/// <param name="TaskId">Tarea existente (para completar, cambiar o borrar).</param>
 /// <param name="ListName">Nombre de la lista resuelta, para mostrarlo.</param>
+/// <param name="DueAt">Fecha límite; para <see cref="ProposedTaskKind.Update"/>, la que tendrá la tarea.</param>
+/// <param name="PreviousTitle">Para <see cref="ProposedTaskKind.Update"/>: el título antes del cambio, para mostrarlo.</param>
 public sealed record ProposedTask(
     ProposedTaskKind Kind,
     string Title,
     Guid? TaskId = null,
     Guid? ListId = null,
     string? ListName = null,
-    DateTimeOffset? DueAt = null);
+    DateTimeOffset? DueAt = null,
+    string? PreviousTitle = null);
 
 /// <summary>
 /// Cambios que el asistente entendió y que esperan la confirmación del usuario

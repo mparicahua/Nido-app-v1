@@ -7,8 +7,10 @@ namespace Nido.Core.UseCases.Assistant;
 /// <summary>Resultado de guardar una propuesta confirmada.</summary>
 /// <param name="Created">Tareas pendientes creadas.</param>
 /// <param name="Completed">Cosas marcadas como hechas (existentes o nuevas).</param>
-/// <param name="Skipped">Tareas que ya no estaban pendientes (otro cambio llegó antes).</param>
-public sealed record ProposalResult(int Created, int Completed, int Skipped)
+/// <param name="Skipped">Tareas que ya no estaban pendientes o ya no existían (otro cambio llegó antes).</param>
+/// <param name="Updated">Tareas cambiadas.</param>
+/// <param name="Deleted">Tareas borradas.</param>
+public sealed record ProposalResult(int Created, int Completed, int Skipped, int Updated = 0, int Deleted = 0)
 {
     /// <summary>Resumen para mostrar o decir: "Listo: guardé 2 tareas y marqué 1 como hecha.".</summary>
     public string Summary
@@ -26,7 +28,17 @@ public sealed record ProposalResult(int Created, int Completed, int Skipped)
                 parts.Add(Completed == 1 ? "marqué 1 como hecha" : $"marqué {Completed} como hechas");
             }
 
-            var text = parts.Count == 0 ? "No guardé nada" : $"Listo: {string.Join(" y ", parts)}";
+            if (Updated > 0)
+            {
+                parts.Add(Updated == 1 ? "cambié 1 tarea" : $"cambié {Updated} tareas");
+            }
+
+            if (Deleted > 0)
+            {
+                parts.Add(Deleted == 1 ? "borré 1 tarea" : $"borré {Deleted} tareas");
+            }
+
+            var text = parts.Count == 0 ? "No guardé nada" : $"Listo: {JoinParts(parts)}";
             if (Skipped > 0)
             {
                 text += Skipped == 1 ? " (1 ya no estaba pendiente)" : $" ({Skipped} ya no estaban pendientes)";
@@ -35,11 +47,15 @@ public sealed record ProposalResult(int Created, int Completed, int Skipped)
             return text + ".";
         }
     }
+
+    private static string JoinParts(List<string> parts) =>
+        parts.Count == 1 ? parts[0] : $"{string.Join(", ", parts[..^1])} y {parts[^1]}";
 }
 
 /// <summary>
 /// Guarda lo que el usuario confirmó de una <see cref="TaskProposal"/>: crea tareas, marca como hechas
-/// las existentes y registra como hechas las nuevas (tarea + evento en una sola transacción).
+/// las existentes, registra como hechas las nuevas (tarea + evento en una sola transacción), cambia
+/// tareas y las borra (borrado lógico).
 /// </summary>
 public sealed class ApplyTaskProposalUseCase(ITaskRepository tasks, ITaskListRepository lists, TimeProvider timeProvider)
 {
@@ -48,7 +64,7 @@ public sealed class ApplyTaskProposalUseCase(ITaskRepository tasks, ITaskListRep
     {
         ArgumentNullException.ThrowIfNull(items);
 
-        int created = 0, completed = 0, skipped = 0;
+        int created = 0, completed = 0, skipped = 0, updated = 0, deleted = 0;
         foreach (var item in items)
         {
             var now = timeProvider.GetUtcNow();
@@ -88,12 +104,57 @@ public sealed class ApplyTaskProposalUseCase(ITaskRepository tasks, ITaskListRep
                     break;
                 }
 
+                case ProposedTaskKind.Update:
+                {
+                    var task = item.TaskId is { } id ? await tasks.GetByIdAsync(id, cancellationToken) : null;
+                    if (task is null)
+                    {
+                        skipped++;
+                        break;
+                    }
+
+                    if (!string.Equals(task.Title, item.Title, StringComparison.Ordinal))
+                    {
+                        task.Rename(item.Title, now);
+                    }
+
+                    var listId = await ExistingListIdAsync(item.ListId, cancellationToken);
+                    if (task.ListId != listId)
+                    {
+                        task.MoveToList(listId, now);
+                    }
+
+                    if (task.DueAt != item.DueAt)
+                    {
+                        task.Reschedule(item.DueAt, now);
+                    }
+
+                    await tasks.UpdateAsync(task, cancellationToken);
+                    updated++;
+                    break;
+                }
+
+                case ProposedTaskKind.Delete:
+                {
+                    var task = item.TaskId is { } id ? await tasks.GetByIdAsync(id, cancellationToken) : null;
+                    if (task is null)
+                    {
+                        skipped++;
+                        break;
+                    }
+
+                    task.SoftDelete(now);
+                    await tasks.UpdateAsync(task, cancellationToken);
+                    deleted++;
+                    break;
+                }
+
                 default:
                     throw new ArgumentOutOfRangeException(nameof(items), item.Kind, "Tipo de elemento desconocido.");
             }
         }
 
-        return new ProposalResult(created, completed, skipped);
+        return new ProposalResult(created, completed, skipped, updated, deleted);
     }
 
     /// <summary>La lista pudo borrarse entre la propuesta y la confirmación: en ese caso, sin lista.</summary>

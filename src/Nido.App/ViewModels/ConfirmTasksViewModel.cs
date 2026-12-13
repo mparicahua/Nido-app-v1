@@ -27,6 +27,12 @@ public sealed partial class ProposedTaskViewModel : ObservableObject
             case ProposedTaskKind.LogDoneNew:
                 details.Add("Nueva · se registra como hecha hoy");
                 break;
+            case ProposedTaskKind.Update when proposed.PreviousTitle is { } previous && previous != proposed.Title:
+                details.Add($"Antes: {previous}");
+                break;
+            case ProposedTaskKind.Delete:
+                details.Add("Se borra");
+                break;
         }
 
         if (proposed.ListName is { } list)
@@ -51,7 +57,7 @@ public sealed partial class ProposedTaskViewModel : ObservableObject
     public partial string Title { get; set; }
 
     /// <summary>Una tarea existente conserva su título; lo nuevo se puede corregir (el reconocimiento de voz se equivoca).</summary>
-    public bool IsTitleEditable => Proposed.Kind != ProposedTaskKind.CompleteExisting;
+    public bool IsTitleEditable => Proposed.Kind is not (ProposedTaskKind.CompleteExisting or ProposedTaskKind.Delete);
 
     public string Detail { get; }
 
@@ -115,10 +121,16 @@ public sealed partial class ConfirmTasksViewModel(
         }
 
         var count = proposal.Items.Count;
-        Heading = proposal.Intent == AssistantIntent.LogDone
-            ? count == 1 ? "¿Lo marco como hecho?" : $"Entendí {count} cosas hechas"
-            : count == 1 ? "Entendí 1 tarea" : $"Entendí {count} tareas";
-        Subheading = "Revisa antes de guardar: puedes corregir el texto o quitar lo que no va.";
+        Heading = proposal.Intent switch
+        {
+            AssistantIntent.LogDone => count == 1 ? "¿Lo marco como hecho?" : $"Entendí {count} cosas hechas",
+            AssistantIntent.EditTask => "¿Cambio esta tarea?",
+            AssistantIntent.DeleteTasks => count == 1 ? "¿Borro esta tarea?" : $"¿Borro {count} tareas?",
+            _ => count == 1 ? "Entendí 1 tarea" : $"Entendí {count} tareas",
+        };
+        Subheading = proposal.Intent == AssistantIntent.DeleteTasks
+            ? "Quita la marca de lo que no quieras borrar."
+            : "Revisa antes de guardar: puedes corregir el texto o quitar lo que no va.";
         UpdateSaveText();
     }
 
@@ -172,7 +184,8 @@ public sealed partial class ConfirmTasksViewModel(
     private void UpdateSaveText()
     {
         var selected = Items.Count(i => i.IsSelected);
-        SaveText = selected == Items.Count ? "Guardar" : $"Guardar {selected} de {Items.Count}";
+        var verb = _review?.Proposal.Intent == AssistantIntent.DeleteTasks ? "Borrar" : "Guardar";
+        SaveText = selected == Items.Count ? verb : $"{verb} {selected} de {Items.Count}";
         SaveCommand.NotifyCanExecuteChanged();
     }
 }

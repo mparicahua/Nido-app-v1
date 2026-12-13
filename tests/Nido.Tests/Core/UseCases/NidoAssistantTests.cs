@@ -287,4 +287,138 @@ public class NidoAssistantTests
         Assert.Equal(AssistantIntent.Unknown, reply.Intent);
         Assert.Null(reply.Proposal);
     }
+
+    // --- Pendientes, cambios, borrados y respuestas libres ---
+
+    [Fact]
+    public async Task QueTengoEnCompras_ListaLosPendientesConCasillas()
+    {
+        var now = _clock.GetUtcNow();
+        var pan = TaskItem.Create(Guid.NewGuid(), "Pan", now.AddMinutes(-2), _compras.Id);
+        var leche = TaskItem.Create(Guid.NewGuid(), "Leche", now.AddMinutes(-1), _compras.Id);
+        var hecha = TaskItem.Create(Guid.NewGuid(), "Huevos", now.AddMinutes(-3), _compras.Id);
+        hecha.Complete(Guid.NewGuid(), now);
+        _store.Tasks.AddRange([pan, leche, hecha, TaskItem.Create(Guid.NewGuid(), "Llamar al banco", now)]);
+
+        var reply = await _assistant.ReplyAsync("¿Qué tengo en compras?");
+
+        Assert.Equal(AssistantIntent.QueryPending, reply.Intent);
+        Assert.Equal("Tienes 2 pendientes en Compras: pan y leche.", reply.Text);
+        var checklist = Assert.IsType<ChecklistBlock>(Assert.Single(reply.Blocks!));
+        Assert.Equal([pan.Id, leche.Id], checklist.Items.Select(i => i.TaskId));
+        Assert.All(checklist.Items, i => Assert.False(i.IsDone));
+        Assert.Null(reply.Proposal);
+    }
+
+    [Fact]
+    public async Task QueTengoHoy_IncluyeLoAtrasadoYCuentaLoSinFecha()
+    {
+        var now = _clock.GetUtcNow();
+        _store.Tasks.AddRange(
+        [
+            TaskItem.Create(Guid.NewGuid(), "Pagar la luz", now, dueAt: TestClock.LocalAt(-1, 9)),
+            TaskItem.Create(Guid.NewGuid(), "Dentista", now, dueAt: TestClock.LocalAt(0, 18)),
+            TaskItem.Create(Guid.NewGuid(), "Lavar el auto", now, dueAt: TestClock.LocalAt(1, 9)),
+            TaskItem.Create(Guid.NewGuid(), "Leer", now),
+        ]);
+
+        var reply = await _assistant.ReplyAsync("¿Qué tengo hoy?");
+
+        Assert.Equal("Tienes 2 pendientes para hoy: pagar la luz y dentista. Además tienes 1 tarea sin fecha.", reply.Text);
+        var checklist = Assert.IsType<ChecklistBlock>(Assert.Single(reply.Blocks!));
+        Assert.StartsWith("atrasada", checklist.Items[0].Detail, StringComparison.Ordinal);
+        Assert.Equal("hoy a las 18:00", checklist.Items[1].Detail);
+    }
+
+    [Fact]
+    public async Task QueTengoEnUnaListaQueNoExiste_DiceCualesHay()
+    {
+        var reply = await _assistant.ReplyAsync("¿qué tengo en ferretería?");
+
+        Assert.Equal("No tienes una lista llamada «ferretería». Tus listas son Compras.", reply.Text);
+        Assert.Equal(["¿Qué tengo en compras?"], Assert.IsType<OptionsBlock>(Assert.Single(reply.Blocks!)).Options);
+    }
+
+    [Fact]
+    public async Task SinPendientes_LoDice()
+    {
+        var reply = await _assistant.ReplyAsync("¿Qué me falta?");
+
+        Assert.Equal("No tienes nada pendiente.", reply.Text);
+        Assert.Null(reply.Blocks);
+    }
+
+    [Fact]
+    public async Task CambiaPor_ProponeRenombrarSinGuardar()
+    {
+        var pan = TaskItem.Create(Guid.NewGuid(), "Pan", _clock.GetUtcNow(), _compras.Id);
+        _store.Tasks.Add(pan);
+
+        var reply = await _assistant.ReplyAsync("cambia pan por pan integral");
+
+        Assert.Equal(AssistantIntent.EditTask, reply.Intent);
+        Assert.Equal("¿Cambio «Pan»? Se llamará «Pan integral».", reply.Text);
+        var item = Assert.Single(reply.Proposal!.Items);
+        Assert.Equal(new ProposedTask(ProposedTaskKind.Update, "Pan integral", pan.Id, _compras.Id, "Compras", null, "Pan"), item);
+        Assert.Equal("Pan", pan.Title);
+    }
+
+    [Fact]
+    public async Task CambiarSoloLaHora_ConservaElDia()
+    {
+        var dentista = TaskItem.Create(Guid.NewGuid(), "Dentista", _clock.GetUtcNow(), dueAt: TestClock.LocalAt(2, 9));
+        _store.Tasks.Add(dentista);
+        _interpreter.Next = InterpretationResult.Interpreted(new UtteranceInterpretation(
+            AssistantIntent.EditTask, [new InterpretedTask(string.Empty, DueTime: new TimeOnly(16, 30))], Query: "dentista"));
+
+        var reply = await _assistant.ReplyAsync("el dentista ponlo a las cuatro y media");
+
+        Assert.Equal(TestClock.LocalAt(2, 16.5), Assert.Single(reply.Proposal!.Items).DueAt);
+    }
+
+    [Fact]
+    public async Task CambiarAlgoQueNoExiste_LoDice()
+    {
+        var reply = await _assistant.ReplyAsync("mueve el dentista para mañana");
+
+        Assert.Equal("No encuentro «dentista» entre tus pendientes.", reply.Text);
+        Assert.Null(reply.Proposal);
+    }
+
+    [Fact]
+    public async Task Borra_ProponeBorrarLoQueEncuentra()
+    {
+        var pan = TaskItem.Create(Guid.NewGuid(), "Pan", _clock.GetUtcNow(), _compras.Id);
+        var leche = TaskItem.Create(Guid.NewGuid(), "Leche", _clock.GetUtcNow(), _compras.Id);
+        _store.Tasks.AddRange([pan, leche]);
+
+        var reply = await _assistant.ReplyAsync("borra pan, leche y mantequilla de compras");
+
+        Assert.Equal(AssistantIntent.DeleteTasks, reply.Intent);
+        Assert.Equal("¿Borro 2 tareas: pan y leche? No encontré «mantequilla».", reply.Text);
+        Assert.Equal([pan.Id, leche.Id], reply.Proposal!.Items.Select(i => i.TaskId));
+        Assert.All(reply.Proposal.Items, i => Assert.Equal(ProposedTaskKind.Delete, i.Kind));
+        Assert.False(pan.IsDeleted);
+    }
+
+    [Fact]
+    public async Task RespuestaLibre_ConOpciones()
+    {
+        _interpreter.Next = InterpretationResult.Interpreted(new UtteranceInterpretation(
+            AssistantIntent.Chat, [], Reply: "¡Hola, Mharco! ¿En qué te ayudo?", Options: ["Ver mis pendientes", "  "]));
+
+        var reply = await _assistant.ReplyAsync("hola");
+
+        Assert.Equal(AssistantIntent.Chat, reply.Intent);
+        Assert.Equal("¡Hola, Mharco! ¿En qué te ayudo?", reply.Text);
+        Assert.Equal(["Ver mis pendientes"], Assert.IsType<OptionsBlock>(Assert.Single(reply.Blocks!)).Options);
+    }
+
+    [Fact]
+    public async Task SiNoEntiende_OfreceOpciones()
+    {
+        var reply = await _assistant.ReplyAsync("blablá");
+
+        Assert.Equal(NidoAssistant.HelpOptions, Assert.IsType<OptionsBlock>(Assert.Single(reply.Blocks!)).Options);
+    }
 }

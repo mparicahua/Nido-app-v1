@@ -4,11 +4,10 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Nido.App.Services;
 using Nido.Core.Abstractions;
+using Nido.Core.Entities;
 using Nido.Core.UseCases.Tasks;
 
 namespace Nido.App.ViewModels;
-
-public sealed record ChatMessage(string Text, bool IsUser, string Time);
 
 /// <summary>
 /// Pantalla "Nido": la conversación escrita. Es la misma conversación que la de voz
@@ -19,6 +18,8 @@ public sealed partial class AssistantViewModel(
     IAssistant assistant,
     ConversationService conversation,
     GetTodayUseCase getToday,
+    CompleteTaskUseCase completeTask,
+    ReopenTaskUseCase reopenTask,
     INavigationService navigation,
     ILogger<AssistantViewModel> logger) : ObservableObject
 {
@@ -76,6 +77,47 @@ public sealed partial class AssistantViewModel(
     [RelayCommand]
     private Task UseSuggestionAsync(string suggestion) => IsThinking ? Task.CompletedTask : AskAsync(suggestion);
 
+    /// <summary>Tocar una opción bajo la respuesta de Nido la envía.</summary>
+    [RelayCommand]
+    private Task ChooseOptionAsync(string option) => IsThinking ? Task.CompletedTask : AskAsync(option);
+
+    /// <summary>Tocar una casilla del chat marca la tarea como hecha o la vuelve a dejar pendiente.</summary>
+    [RelayCommand]
+    private async Task ToggleEntryAsync(ChecklistEntryViewModel entry)
+    {
+        if (entry.IsSaving)
+        {
+            return;
+        }
+
+        entry.IsSaving = true;
+        var done = !entry.IsDone;
+        entry.IsDone = done;
+        try
+        {
+            await initializer.EnsureInitializedAsync();
+            if (done)
+            {
+                await completeTask.ExecuteAsync(entry.TaskId, EntitySource.Assistant);
+            }
+            else
+            {
+                await reopenTask.ExecuteAsync(entry.TaskId, EntitySource.Assistant);
+            }
+
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "No se pudo cambiar la tarea desde el chat.");
+            entry.IsDone = !done;
+        }
+        finally
+        {
+            entry.IsSaving = false;
+        }
+    }
+
     [RelayCommand]
     private Task BackAsync() => navigation.GoToTabAsync(AppShell.LastTab);
 
@@ -97,7 +139,7 @@ public sealed partial class AssistantViewModel(
         {
             await initializer.EnsureInitializedAsync();
             var reply = await assistant.ReplyAsync(text);
-            conversation.AddNido(reply.Text);
+            conversation.AddNido(reply.Text, reply.Blocks);
 
             if (reply.Proposal is { } proposal)
             {

@@ -28,7 +28,18 @@ public sealed class ConversationService(INavigationService navigation, TimeProvi
 
     public ChatMessage AddUser(string text) => Add(new ChatMessage(text, true, Now()));
 
-    public ChatMessage AddNido(string text) => Add(NidoMessage(text));
+    public ChatMessage AddNido(string text, IReadOnlyList<ReplyBlock>? blocks = null) =>
+        Add(new ChatMessage(text, false, Now(), blocks));
+
+    /// <summary>Agrega casillas u opciones a un mensaje ya mostrado (la voz lee antes de tenerlas).</summary>
+    public void AttachBlocks(ChatMessage message, IReadOnlyList<ReplyBlock>? blocks)
+    {
+        var index = Messages.IndexOf(message);
+        if (blocks is { Count: > 0 } && index >= 0)
+        {
+            Messages[index] = message.WithBlocks(blocks);
+        }
+    }
 
     /// <summary>
     /// Abre "Entendí N tareas" para lo que propuso Nido y agrega a la conversación lo que se guardó.
