@@ -480,7 +480,7 @@ public sealed class NidoAssistant(
     }
 
     /// <summary>"pan", "pan y leche", "pan, leche y huevos".</summary>
-    private static string JoinNames(IReadOnlyList<string> names) =>
+    private static string JoinNames(List<string> names) =>
         names.Count == 1 ? names[0] : $"{string.Join(", ", names.Take(names.Count - 1))} y {names[^1]}";
 
     private static string QuotedNames(List<string> names) => JoinNames([.. names.Select(n => $"«{n}»")]);
