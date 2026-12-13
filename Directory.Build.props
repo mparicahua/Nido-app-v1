@@ -11,9 +11,10 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
 
-  <!-- Las capas puras (Core, Infrastructure, Tests) no toleran advertencias.
-       La app MAUI queda fuera porque el SDK de Android emite avisos que no controlamos. -->
-  <PropertyGroup Condition="'$(UseMaui)' != 'true'">
+  <!-- Ninguna advertencia del compilador ni de los analizadores se tolera (incluida la app MAUI).
+       Ojo: aquí todavía no existen las propiedades del proyecto (p. ej. UseMaui), así que
+       cualquier condición sobre ellas debe ir en Directory.Build.targets. -->
+  <PropertyGroup>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
 </Project>

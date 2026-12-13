@@ -16,6 +16,7 @@ public sealed partial class ListsViewModel(
     GetListsOverviewUseCase getLists,
     CreateListUseCase createList,
     IDialogService dialogs,
+    INavigationService navigation,
     ILogger<ListsViewModel> logger) : ObservableObject
 {
     private static readonly string[] Palette = ["#F2A65A", "#6CC3B5", "#8E9BFF", "#E58FA8", "#E8735A"];
@@ -60,8 +61,7 @@ public sealed partial class ListsViewModel(
     }
 
     [RelayCommand]
-    private Task OpenListAsync(ListCardViewModel card) =>
-        Shell.Current.GoToAsync(Routes.ListDetail, new ShellNavigationQueryParameters { ["id"] = card.Id });
+    private Task OpenListAsync(ListCardViewModel card) => navigation.GoToListAsync(card.Id);
 
     [RelayCommand]
     private async Task CreateListAsync()

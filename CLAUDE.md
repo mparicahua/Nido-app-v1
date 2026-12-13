@@ -51,7 +51,7 @@ documentación, mensajes de excepción y nombres de pruebas descriptivos en **es
 - Namespaces con ámbito de archivo, `Nullable` y `ImplicitUsings` activados.
 - Constructores primarios para inyectar dependencias en casos de uso, repositorios y ViewModels.
 - Campos privados `_camelCase`. Clases `sealed` salvo que se diseñen para herencia.
-- `Nido.Core`, `Nido.Infrastructure` y `Nido.Tests` compilan con **advertencias como errores**
+- Todos los proyectos, incluida la app, compilan con **advertencias como errores**
   (`Directory.Build.props`). No suprimas analizadores sin justificarlo en `.editorconfig`.
 - Versiones de NuGet **solo** en `Directory.Packages.props` (Central Package Management);
   en los `.csproj` va `<PackageReference Include="..." />` sin versión.
