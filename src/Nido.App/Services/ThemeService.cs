@@ -31,7 +31,9 @@ public sealed class ThemeService(IPreferences preferences)
     }
 
     /// <summary>Si en este momento se ve el tema oscuro.</summary>
-    public bool IsDark => Application.Current?.RequestedTheme == AppTheme.Dark;
+    public bool IsDark => _applied is not null
+        ? _applied is DarkTheme
+        : Application.Current?.RequestedTheme == AppTheme.Dark;
 
     public void SetPreference(ThemePreference preference)
     {

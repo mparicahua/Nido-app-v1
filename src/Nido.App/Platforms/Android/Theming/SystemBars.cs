@@ -15,7 +15,11 @@ internal static class SystemBars
             return;
         }
 
-        var controller = WindowCompat.GetInsetsController(window, window.DecorView);
+        if (WindowCompat.GetInsetsController(window, window.DecorView) is not { } controller)
+        {
+            return;
+        }
+
         controller.AppearanceLightStatusBars = !dark;
         controller.AppearanceLightNavigationBars = !dark;
     }
