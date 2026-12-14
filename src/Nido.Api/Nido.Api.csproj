@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!--
+    Intermediario entre la app y Gemini: la clave de Gemini vive en el servidor y la app solo lleva
+    un token de Nido. No depende de Core ni de Infrastructure: reenvía la petición tal cual.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Nido.Api</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Nido.Tests" />
+  </ItemGroup>
+
+</Project>
