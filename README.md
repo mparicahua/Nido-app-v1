@@ -8,7 +8,7 @@ Nido recuerda lo que haces para poder responder preguntas como *"¿ya compré ac
 
 ![Estados del orbe de voz](docs/img/orbe-estados.png)
 
-## Estado: fase 1 (voz real + Gemini)
+## Estado: fase 3 (semana, tablet y servidor)
 
 - Solución con Clean Architecture: `Core` (dominio y casos de uso), `Infrastructure` (SQLite),
   `App` (MAUI + MVVM) y `Tests` (xUnit).
@@ -26,6 +26,10 @@ Nido recuerda lo que haces para poder responder preguntas como *"¿ya compré ac
 - **Perfil**: la app puede traer una clave de Gemini incluida al compilar (secreto de CI) y puedes
   reemplazarla pegando la tuya, que se guarda cifrada en el teléfono (`SecureStorage`). No hay
   claves en el repo.
+- **Fase 2**: tareas que se repiten (al marcar una, aparece la siguiente) y un resumen de la mañana
+  a la hora que elijas. **Capturar** convierte el texto o la foto de una nota en tareas.
+- **Semana**: tocando un día de la tira de Hoy ves la semana con los eventos del calendario del
+  teléfono (solo lectura). Si una tarea choca con un evento, Nido propone un hueco libre.
 
 Aún sin sincronización: ver la [hoja de ruta](docs/arquitectura.md#9-hoja-de-ruta).
 
