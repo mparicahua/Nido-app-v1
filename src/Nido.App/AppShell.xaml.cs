@@ -12,8 +12,8 @@ public partial class AppShell : Shell
     }
 
     /// <summary>
-    /// Última pantalla con barra inferior que se visitó (Hoy, Listas o Perfil). La voz y el chat
-    /// vuelven ahí al cerrarse.
+    /// Última pantalla con barra inferior que se visitó (Hoy o Listas). La voz, el chat, Capturar y
+    /// Perfil vuelven ahí al cerrarse.
     /// </summary>
     public static string LastTab { get; private set; } = AppRoutes.Today;
 
@@ -22,7 +22,7 @@ public partial class AppShell : Shell
         base.OnNavigated(args);
 
         var route = CurrentState?.Location?.OriginalString.Trim('/') ?? string.Empty;
-        if (route is AppRoutes.Today or AppRoutes.Lists or AppRoutes.Profile)
+        if (route is AppRoutes.Today or AppRoutes.Lists)
         {
             LastTab = route;
         }
@@ -39,6 +39,8 @@ public static class AppRoutes
     public const string Talk = "talk";
 
     public const string Assistant = "assistant";
+
+    public const string Capture = "capture";
 
     public const string Profile = "profile";
 

@@ -5,6 +5,7 @@ using Nido.App.ViewModels;
 using Nido.App.Views;
 using Nido.Core.Abstractions;
 using Nido.Core.UseCases.Assistant;
+using Nido.Core.UseCases.Capture;
 using Nido.Core.UseCases.History;
 using Nido.Core.UseCases.Lists;
 using Nido.Core.UseCases.Memories;
@@ -73,6 +74,7 @@ public static class MauiProgram
         services.AddTransient<ApplyTaskProposalUseCase>();
         services.AddTransient<ManageApiKeyUseCase>();
         services.AddTransient<SyncRemindersUseCase>();
+        services.AddTransient<CaptureTasksUseCase>();
 
         // Entiende con Gemini (IUtteranceInterpreter, en Infrastructure) o con reglas locales si no hay clave.
         services.AddSingleton<ConversationMemory>();
@@ -117,6 +119,7 @@ public static class MauiProgram
         services.AddTransient<AssistantViewModel>();
         services.AddTransient<SettingsViewModel>();
         services.AddTransient<ConfirmTasksViewModel>();
+        services.AddTransient<CaptureViewModel>();
 
         services.AddTransient<TodayPage>();
         services.AddTransient<TalkPage>();
@@ -125,6 +128,7 @@ public static class MauiProgram
         services.AddTransient<AssistantPage>();
         services.AddTransient<SettingsPage>();
         services.AddTransient<ConfirmTasksPage>();
+        services.AddTransient<CapturePage>();
         return services;
     }
 }

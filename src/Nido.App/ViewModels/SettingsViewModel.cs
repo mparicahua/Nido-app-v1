@@ -20,6 +20,7 @@ public sealed partial class SettingsViewModel(
     GetTodayUseCase getToday,
     ThemeService theme,
     ReminderService reminders,
+    INavigationService navigation,
     ILauncher launcher,
     ILogger<SettingsViewModel> logger) : ObservableObject
 {
@@ -30,6 +31,10 @@ public sealed partial class SettingsViewModel(
     public string UserName { get; } = "Mharco";
 
     public string AvatarInitial => UserName[..1];
+
+    /// <summary>Vuelve a la pantalla desde donde se abrió Perfil (Hoy o Listas).</summary>
+    [RelayCommand]
+    private Task BackAsync() => navigation.GoToTabAsync(AppShell.LastTab);
 
     public ObservableCollection<ChoiceViewModel> ThemeOptions { get; } = [];
 

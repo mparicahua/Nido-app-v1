@@ -24,8 +24,12 @@
                             <Border
                                 BackgroundColor="{DynamicResource InverseBackground}"
                                 HeightRequest="40"
+                                SemanticProperties.Description="Perfil y ajustes"
                                 StrokeShape="Ellipse"
                                 WidthRequest="40">
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Command="{Binding OpenProfileCommand}" />
+                                </Border.GestureRecognizers>
                                 <Label
                                     FontFamily="Serif"
                                     FontSize="20"

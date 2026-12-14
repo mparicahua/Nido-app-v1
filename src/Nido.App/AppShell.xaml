@@ -7,8 +7,8 @@
     Title="Nido">
 
     <!--
-        Secciones principales. La barra de pestañas de Shell va oculta (Styles.xaml): cada pantalla
-        dibuja Controls/BottomNav, con el micrófono al centro.
+        Secciones principales. La barra de pestañas de Shell va oculta (Styles.xaml): Hoy y Listas
+        dibujan Controls/BottomNav, con el micrófono al centro. Perfil se abre desde la inicial en Hoy.
     -->
     <TabBar>
         <ShellContent
@@ -23,6 +23,10 @@
             Title="Hablar"
             ContentTemplate="{DataTemplate views:TalkPage}"
             Route="talk" />
+        <ShellContent
+            Title="Capturar"
+            ContentTemplate="{DataTemplate views:CapturePage}"
+            Route="capture" />
         <ShellContent
             Title="Nido"
             ContentTemplate="{DataTemplate views:AssistantPage}"

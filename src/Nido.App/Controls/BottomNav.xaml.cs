@@ -3,7 +3,7 @@ namespace Nido.App.Controls;
 /// <summary>Barra inferior propia (la de Shell no admite el micrófono central del diseño).</summary>
 public partial class BottomNav : ContentView
 {
-    /// <summary>Ruta de la pestaña activa: <c>today</c>, <c>lists</c>, <c>assistant</c> o <c>profile</c>.</summary>
+    /// <summary>Ruta de la pestaña activa: <c>today</c> o <c>lists</c>.</summary>
     public static readonly BindableProperty CurrentProperty = BindableProperty.Create(
         nameof(Current), typeof(string), typeof(BottomNav), string.Empty, propertyChanged: (b, _, _) => ((BottomNav)b).Highlight());
 
@@ -24,7 +24,7 @@ public partial class BottomNav : ContentView
         Paint(TodayIcon, TodayLabel, AppRoutes.Today);
         Paint(ListsIcon, ListsLabel, AppRoutes.Lists);
         Paint(AssistantIcon, AssistantLabel, AppRoutes.Assistant);
-        Paint(ProfileIcon, ProfileLabel, AppRoutes.Profile);
+        Paint(CaptureIcon, CaptureLabel, AppRoutes.Capture);
 
         void Paint(Microsoft.Maui.Controls.Shapes.Path icon, Label label, string route)
         {
@@ -46,5 +46,5 @@ public partial class BottomNav : ContentView
 
     private async void OnAssistantTapped(object? sender, TappedEventArgs e) => await GoAsync(AppRoutes.Assistant);
 
-    private async void OnProfileTapped(object? sender, TappedEventArgs e) => await GoAsync(AppRoutes.Profile);
+    private async void OnCaptureTapped(object? sender, TappedEventArgs e) => await GoAsync(AppRoutes.Capture);
 }
