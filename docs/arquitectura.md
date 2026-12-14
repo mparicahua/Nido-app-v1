@@ -80,8 +80,10 @@ src/
       Voice/           MauiSpeechOutput (TTS), UnsupportedSpeechInput
     Platforms/Android/
       Voice/           AndroidSpeechInput + SpeechListener (SpeechRecognizer nativo)
+  Nido.Api/            Intermediario de Gemini (ASP.NET Core): la clave vive en el servidor
 tests/
-  Nido.Tests/          Pruebas de dominio, casos de uso (dobles en memoria) e integración con SQLite real
+  Nido.Tests/          Pruebas de dominio, casos de uso (dobles en memoria), integración con SQLite real
+                       y del intermediario (Api/)
 ```
 
 ### Pantallas
@@ -341,8 +343,27 @@ toca Guardar o Borrar. Cuando Nido no entiende, el chat ofrece opciones para emp
   "Tu clave de Gemini no funcionó…".
 - `ManageApiKeyUseCase` valida que lo pegado parezca una clave y muestra solo sus últimos 4
   caracteres.
-- Más adelante, con Supabase, la llamada a Gemini puede pasar a una función del servidor para que
-  la clave no esté ni en el teléfono (§7, Credenciales).
+- Para que la clave no esté ni en el teléfono existe **`Nido.Api`** (ver abajo).
+
+### `Nido.Api`: Gemini sin clave en el teléfono
+
+Un servidor mínimo de ASP.NET Core que reenvía `POST /v1beta/models/{modelo}:generateContent` a
+Gemini con la clave del servidor. Usa la misma ruta y la misma cabecera que Gemini, así que para
+la app el cambio es solo de dirección: en `x-goog-api-key` va el **token de Nido** en vez de la
+clave.
+
+- **Secretos** solo por variables de entorno: `Nido__AccessToken` y `Nido__GeminiApiKey`.
+  `appsettings.json` los trae vacíos y sin ellos el servidor responde 503.
+- **Protección**: token comparado en tiempo constante, lista de modelos permitidos
+  (`Nido__AllowedModels__0`, por defecto `gemini-flash-latest`), límite de peticiones por minuto
+  (`Nido__RequestsPerMinute`, 30) y cuerpo de hasta 12 MB (una foto en base64).
+- **Errores** con la forma de los de Gemini (`{"error":{"code","message","status"}}`), así la app
+  los lee igual. Si Gemini rechaza la clave del servidor responde 502, no 401, para que la app no
+  crea que el problema es su token.
+- `GET /salud` dice si está configurado.
+- Se publica con `src/Nido.Api/Dockerfile` en cualquier servicio que corra contenedores. Todavía
+  no está desplegado ni la app tiene dónde poner su dirección: eso llega cuando se elija dónde
+  alojarlo.
 
 ### Reglas locales (sin clave)
 

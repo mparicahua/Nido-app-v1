@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/Nido.Api/Nido.Api.csproj" />
     <Project Path="src/Nido.App/Nido.App.csproj" />
     <Project Path="src/Nido.Core/Nido.Core.csproj" />
     <Project Path="src/Nido.Infrastructure/Nido.Infrastructure.csproj" />

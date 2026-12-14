@@ -18,6 +18,12 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Nido.Core\Nido.Core.csproj" />
     <ProjectReference Include="..\..\src\Nido.Infrastructure\Nido.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Nido.Api\Nido.Api.csproj" />
+  </ItemGroup>
+
+  <!-- Las pruebas de Nido.Api usan los tipos de ASP.NET Core (HttpContext, IResult). -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 
   <ItemGroup>
