@@ -166,11 +166,16 @@
             </VerticalStackLayout>
         </Grid>
 
+        <!--
+            El desplazamiento al último mensaje lo hace AssistantPage.xaml.cs, solo con la pantalla
+            visible: KeepLastItemInView desplazaba la lista mientras se armaba la pantalla (al llegar
+            desde la voz con ✓) y cerraba la app en Android.
+        -->
         <CollectionView
+            x:Name="Chat"
             Grid.Row="1"
             ItemTemplate="{StaticResource ChatSelector}"
             ItemsSource="{Binding Messages}"
-            ItemsUpdatingScrollMode="KeepLastItemInView"
             SelectionMode="None" />
 
         <Label
