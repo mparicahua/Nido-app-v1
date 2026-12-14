@@ -25,6 +25,7 @@ internal static class RecordMapper
         Status = (int)task.Status,
         CompletedAt = task.CompletedAt.ToUnixMs(),
         Source = (int)task.Source,
+        Repeat = (int)task.Repeat,
         CreatedAt = task.CreatedAt.ToUnixMs(),
         UpdatedAt = task.UpdatedAt.ToUnixMs(),
         DeletedAt = task.DeletedAt.ToUnixMs(),
@@ -41,7 +42,8 @@ internal static class RecordMapper
         (EntitySource)r.Source,
         FromUnixMs(r.CreatedAt),
         FromUnixMs(r.UpdatedAt),
-        FromUnixMs(r.DeletedAt));
+        FromUnixMs(r.DeletedAt),
+        (TaskRepeat)r.Repeat);
 
     public static TaskListRecord ToRecord(this TaskList list) => new()
     {

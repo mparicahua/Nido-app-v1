@@ -38,6 +38,9 @@ public sealed class TaskItem : Entity
 
     public EntitySource Source { get; private set; }
 
+    /// <summary>Cada cuánto se repite. Al marcarla como hecha se crea la siguiente (<see cref="NextOccurrence"/>).</summary>
+    public TaskRepeat Repeat { get; private set; }
+
     public bool IsDone => Status == TaskItemStatus.Done;
 
     public static TaskItem Create(
@@ -47,7 +50,8 @@ public sealed class TaskItem : Entity
         Guid? listId = null,
         DateTimeOffset? dueAt = null,
         string? notes = null,
-        EntitySource source = EntitySource.Manual)
+        EntitySource source = EntitySource.Manual,
+        TaskRepeat repeat = TaskRepeat.None)
     {
         var task = new TaskItem(id, now, ValidateTitle(title))
         {
@@ -56,8 +60,32 @@ public sealed class TaskItem : Entity
             Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim(),
             Source = source,
             Status = TaskItemStatus.Pending,
+            Repeat = repeat,
         };
         return task;
+    }
+
+    /// <summary>
+    /// Si la tarea se repite, la siguiente: igual (título, lista, notas) pero pendiente y con la
+    /// próxima fecha que toca. Si no se repite, <c>null</c>.
+    /// </summary>
+    public TaskItem? NextOccurrence(Guid id, DateTimeOffset now, TimeZoneInfo zone)
+    {
+        if (Repeat == TaskRepeat.None || IsDeleted)
+        {
+            return null;
+        }
+
+        var next = Create(id, Title, now, ListId, TaskRepeatRules.NextDue(DueAt, Repeat, now, zone), Notes, Source, Repeat);
+        return next;
+    }
+
+    /// <summary>Cambia cada cuánto se repite (con <see cref="TaskRepeat.None"/> deja de repetirse).</summary>
+    public void SetRepeat(TaskRepeat repeat, DateTimeOffset now)
+    {
+        EnsureNotDeleted();
+        Repeat = repeat;
+        Touch(now);
     }
 
     /// <summary>
@@ -128,7 +156,8 @@ public sealed class TaskItem : Entity
         EntitySource source,
         DateTimeOffset createdAt,
         DateTimeOffset updatedAt,
-        DateTimeOffset? deletedAt)
+        DateTimeOffset? deletedAt,
+        TaskRepeat repeat = TaskRepeat.None)
     {
         var task = new TaskItem(id, createdAt, title)
         {
@@ -138,6 +167,7 @@ public sealed class TaskItem : Entity
             Status = status,
             CompletedAt = completedAt,
             Source = source,
+            Repeat = repeat,
         };
         task.RestoreAudit(createdAt, updatedAt, deletedAt);
         return task;

@@ -58,6 +58,23 @@ public class GeminiUtteranceInterpreterTests
     }
 
     [Fact]
+    public async Task ParsesHowOftenATaskRepeats()
+    {
+        var handler = StubHttpHandler.Returning(HttpStatusCode.OK, GeminiResponse("""
+            {"intent":"create_tasks","tasks":[
+              {"title":"Sacar la basura","list":null,"due_date":"2026-12-14","due_time":"08:00","repeat":"weekly"},
+              {"title":"Pan","list":"Compras","due_date":null,"due_time":null,"repeat":"none"}
+            ],"query":null,"memory":null}
+            """));
+
+        var result = await Create(handler).InterpretAsync("saca la basura todos los lunes a las 8 y compra pan", Context);
+
+        var tasks = result.Interpretation!.Tasks;
+        Assert.Equal(Nido.Core.Entities.TaskRepeat.Weekly, tasks[0].Repeat);
+        Assert.Equal(Nido.Core.Entities.TaskRepeat.None, tasks[1].Repeat);
+    }
+
+    [Fact]
     public async Task SendsKeyInHeader_AndAskForJsonWithSchema()
     {
         var handler = StubHttpHandler.Returning(HttpStatusCode.OK, GeminiResponse("""{"intent":"unknown","tasks":[]}"""));

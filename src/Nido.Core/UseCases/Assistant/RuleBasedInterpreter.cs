@@ -1,6 +1,7 @@
 using System.Globalization;
 using Nido.Core.Abstractions;
 using Nido.Core.Common;
+using Nido.Core.Entities;
 
 namespace Nido.Core.UseCases.Assistant;
 
@@ -192,7 +193,7 @@ public static class RuleBasedInterpreter
         text.Length == 0 ? text : char.ToUpper(text[0], Spanish) + text[1..];
 
     /// <summary>
-    /// Una línea como tarea, con el día y la hora que diga al final o al inicio:
+    /// Una línea como tarea, con el día, la hora y si se repite, según lo que diga al final o al inicio:
     /// "pagar el agua el viernes a las 5" → "Pagar el agua", el próximo viernes, 17:00.
     /// </summary>
     public static InterpretedTask ReadTask(string line, InterpretationContext context)
@@ -202,21 +203,21 @@ public static class RuleBasedInterpreter
 
         var words = SkipFillers(Tokenize(line));
         var leadingDate = TakeLeadingDate(ref words, context.Today);
-        var (date, time) = TakeTrailingWhen(ref words, context.Today);
+        var (date, time, repeat) = TakeTrailingWhen(ref words, context.Today);
         var title = Join(words);
-        return new InterpretedTask(Capitalize(title.Length == 0 ? line.Trim() : title), null, date ?? leadingDate, time);
+        return new InterpretedTask(Capitalize(title.Length == 0 ? line.Trim() : title), null, date ?? leadingDate, time, repeat);
     }
 
     private static UtteranceInterpretation Tasks(List<Word> body, bool splitItems, DateOnly? leadingDate, InterpretationContext context)
     {
-        var (dueDate, dueTime) = TakeTrailingWhen(ref body, context.Today);
+        var (dueDate, dueTime, repeat) = TakeTrailingWhen(ref body, context.Today);
         dueDate ??= leadingDate;
         var listName = TakeListSuffix(ref body, context.ListNames);
 
         var items = splitItems ? SplitItems(body) : [StripLeadingArticles(body)];
         var tasks = items
             .Where(item => item.Count > 0)
-            .Select(item => new InterpretedTask(Capitalize(Join(item)), listName, dueDate, dueTime))
+            .Select(item => new InterpretedTask(Capitalize(Join(item)), listName, dueDate, dueTime, repeat))
             .ToList();
 
         return tasks.Count == 0
@@ -510,18 +511,26 @@ public static class RuleBasedInterpreter
     }
 
     /// <summary>
-    /// Quita del final el día y la hora, en cualquier orden: "… el viernes a las 5", "… a las 8 de la
-    /// mañana mañana", "… para el 20 de diciembre". Nunca deja la frase vacía.
+    /// Quita del final el día, la hora y cada cuánto se repite, en cualquier orden: "… el viernes a las 5",
+    /// "… a las 8 de la mañana mañana", "… todos los lunes a las 8". Nunca deja la frase vacía.
     /// </summary>
-    private static (DateOnly? Date, TimeOnly? Time) TakeTrailingWhen(ref List<Word> words, DateOnly today)
+    private static (DateOnly? Date, TimeOnly? Time, TaskRepeat? Repeat) TakeTrailingWhen(ref List<Word> words, DateOnly today)
     {
         DateOnly? date = null;
         TimeOnly? time = null;
-        for (var i = 0; i < 2; i++)
+        TaskRepeat? repeat = null;
+        for (var i = 0; i < 3; i++)
         {
             if (time is null && TakeTrailingTime(ref words) is { } foundTime)
             {
                 time = foundTime;
+                continue;
+            }
+
+            if (repeat is null && TakeTrailingRepeat(ref words, today, out var firstDate) is { } foundRepeat)
+            {
+                repeat = foundRepeat;
+                date ??= firstDate;
                 continue;
             }
 
@@ -534,7 +543,91 @@ public static class RuleBasedInterpreter
             break;
         }
 
-        return (date, time);
+        return (date, time, repeat);
+    }
+
+    /// <summary>
+    /// "… todos los días", "… de lunes a viernes", "… todos los lunes", "… cada semana", "… cada mes",
+    /// "… el 5 de cada mes". Devuelve también el primer día que toca, si se sabe.
+    /// </summary>
+    private static TaskRepeat? TakeTrailingRepeat(ref List<Word> words, DateOnly today, out DateOnly? firstDate)
+    {
+        firstDate = null;
+        int length;
+        TaskRepeat repeat;
+
+        if (EndsWith(words, "todos", "los", "dias") || EndsWith(words, "cada", "dia") || EndsWith(words, "a", "diario"))
+        {
+            (repeat, length) = (TaskRepeat.Daily, words[^1].Norm == "diario" ? 2 : words[^2].Norm == "cada" ? 2 : 3);
+        }
+        else if (EndsWith(words, "diario") || EndsWith(words, "diariamente"))
+        {
+            (repeat, length) = (TaskRepeat.Daily, 1);
+        }
+        else if (EndsWith(words, "de", "lunes", "a", "viernes"))
+        {
+            (repeat, length) = (TaskRepeat.Weekdays, 4);
+        }
+        else if (EndsWith(words, "entre", "semana"))
+        {
+            (repeat, length) = (TaskRepeat.Weekdays, 2);
+        }
+        else if (EndsWith(words, "cada", "semana") || EndsWith(words, "todas", "las", "semanas"))
+        {
+            (repeat, length) = (TaskRepeat.Weekly, words[^2].Norm == "cada" ? 2 : 3);
+        }
+        else if (EndsWith(words, "cada", "mes") || EndsWith(words, "todos", "los", "meses"))
+        {
+            if (words.Count >= 5 && words[^2].Norm == "cada" && words[^3].Norm == "de"
+                && int.TryParse(words[^4].Norm, NumberStyles.None, CultureInfo.InvariantCulture, out var dayOfMonth)
+                && dayOfMonth is >= 1 and <= 31)
+            {
+                // "el 5 de cada mes".
+                firstDate = NextDayOfMonth(today, dayOfMonth);
+                (repeat, length) = (TaskRepeat.Monthly, words[^5].Norm is "el" or "los" ? 5 : 4);
+            }
+            else
+            {
+                (repeat, length) = (TaskRepeat.Monthly, words[^2].Norm == "cada" ? 2 : 3);
+            }
+        }
+        else if (words.Count >= 2 && Weekdays.TryGetValue(Singular(words[^1].Norm), out var weekday)
+                 && (words[^2].Norm == "cada" || (words.Count >= 3 && words[^3].Norm == "todos" && words[^2].Norm == "los")))
+        {
+            // "todos los lunes", "cada sábado": empieza el próximo (o hoy, si hoy es ese día).
+            var ahead = ((int)weekday - (int)today.DayOfWeek + 7) % 7;
+            firstDate = today.AddDays(ahead);
+            (repeat, length) = (TaskRepeat.Weekly, words[^2].Norm == "cada" ? 2 : 3);
+        }
+        else
+        {
+            return null;
+        }
+
+        var cut = words.Count - length;
+        if (cut <= 0)
+        {
+            firstDate = null;
+            return null;
+        }
+
+        words = words[..cut];
+        return repeat;
+    }
+
+    /// <summary>"sabados" → "sabado", "domingos" → "domingo" (lunes a viernes no cambian).</summary>
+    private static string Singular(string norm) =>
+        norm is "sabados" or "domingos" ? norm[..^1] : norm;
+
+    private static DateOnly NextDayOfMonth(DateOnly today, int day)
+    {
+        var month = new DateOnly(today.Year, today.Month, 1);
+        if (day < today.Day)
+        {
+            month = month.AddMonths(1);
+        }
+
+        return new DateOnly(month.Year, month.Month, Math.Min(day, DateTime.DaysInMonth(month.Year, month.Month)));
     }
 
     /// <summary>"… a las 5", "… a las 5:30 pm", "… a las 8 y media de la noche", "… a la una".</summary>

@@ -74,6 +74,7 @@ public static class MauiProgram
         services.AddTransient<ApplyTaskProposalUseCase>();
         services.AddTransient<ManageApiKeyUseCase>();
         services.AddTransient<SyncRemindersUseCase>();
+        services.AddTransient<MorningSummaryUseCase>();
         services.AddTransient<CaptureTasksUseCase>();
 
         // Entiende con Gemini (IUtteranceInterpreter, en Infrastructure) o con reglas locales si no hay clave.
@@ -108,8 +109,10 @@ public static class MauiProgram
         // Avisos a la hora de cada tarea: AlarmManager y notificaciones de Android.
 #if ANDROID
         services.AddSingleton<IReminderScheduler, Nido.App.Reminders.AndroidReminderScheduler>();
+        services.AddSingleton<IMorningSummaryScheduler, Nido.App.Reminders.AndroidMorningSummaryScheduler>();
 #else
         services.AddSingleton<IReminderScheduler, NoReminderScheduler>();
+        services.AddSingleton<IMorningSummaryScheduler, NoMorningSummaryScheduler>();
 #endif
 
         services.AddTransient<TodayViewModel>();

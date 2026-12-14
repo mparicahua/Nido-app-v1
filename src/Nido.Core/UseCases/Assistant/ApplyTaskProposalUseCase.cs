@@ -54,7 +54,7 @@ public sealed record ProposalResult(int Created, int Completed, int Skipped, int
 
 /// <summary>
 /// Guarda lo que el usuario confirmó de una <see cref="TaskProposal"/>: crea tareas, marca como hechas
-/// las existentes, registra como hechas las nuevas (tarea + evento en una sola transacción), cambia
+/// las existentes (si se repiten, crea la siguiente), registra como hechas las nuevas (tarea + evento en una sola transacción), cambia
 /// tareas y las borra (borrado lógico).
 /// </summary>
 public sealed class ApplyTaskProposalUseCase(ITaskRepository tasks, ITaskListRepository lists, TimeProvider timeProvider)
@@ -73,7 +73,7 @@ public sealed class ApplyTaskProposalUseCase(ITaskRepository tasks, ITaskListRep
                 case ProposedTaskKind.Create:
                 {
                     var listId = await ExistingListIdAsync(item.ListId, cancellationToken);
-                    var task = TaskItem.Create(IdGenerator.NewId(timeProvider), item.Title, now, listId, item.DueAt, source: source);
+                    var task = TaskItem.Create(IdGenerator.NewId(timeProvider), item.Title, now, listId, item.DueAt, source: source, repeat: item.Repeat ?? TaskRepeat.None);
                     await tasks.AddAsync(task, cancellationToken);
                     created++;
                     break;
@@ -90,6 +90,11 @@ public sealed class ApplyTaskProposalUseCase(ITaskRepository tasks, ITaskListRep
 
                     var completion = task.Complete(IdGenerator.NewId(timeProvider), now, source);
                     await tasks.UpdateWithEventAsync(task, completion, cancellationToken);
+                    if (task.NextOccurrence(IdGenerator.NewId(timeProvider), now, timeProvider.LocalTimeZone) is { } next)
+                    {
+                        await tasks.AddAsync(next, cancellationToken);
+                    }
+
                     completed++;
                     break;
                 }
@@ -127,6 +132,11 @@ public sealed class ApplyTaskProposalUseCase(ITaskRepository tasks, ITaskListRep
                     if (task.DueAt != item.DueAt)
                     {
                         task.Reschedule(item.DueAt, now);
+                    }
+
+                    if (item.Repeat is { } repeat && task.Repeat != repeat)
+                    {
+                        task.SetRepeat(repeat, now);
                     }
 
                     await tasks.UpdateAsync(task, cancellationToken);

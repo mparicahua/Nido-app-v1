@@ -45,6 +45,11 @@ public sealed partial class ProposedTaskViewModel : ObservableObject
             details.Add(Formatting.DayAndTime(due, now));
         }
 
+        if (proposed.Repeat is { } repeat)
+        {
+            details.Add(repeat == TaskRepeat.None ? "Ya no se repite" : Formatting.Repeat(repeat, proposed.DueAt));
+        }
+
         Detail = string.Join(" · ", details);
     }
 

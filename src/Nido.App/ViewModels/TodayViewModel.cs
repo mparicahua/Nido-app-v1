@@ -216,7 +216,8 @@ public sealed partial class TodayViewModel(
     private TaskItemViewModel Row(TaskItem task, string time, string when, bool nowBefore)
     {
         var list = task.ListId is { } id && _lists.TryGetValue(id, out var l) ? l : null;
-        var parts = new[] { list?.Name, when }.Where(p => !string.IsNullOrEmpty(p));
+        var repeat = task.IsDone ? string.Empty : Formatting.Repeat(task.Repeat, task.DueAt);
+        var parts = new[] { list?.Name, when, repeat }.Where(p => !string.IsNullOrEmpty(p));
         var accent = list is null ? CategoryPalette.Neutral : CategoryPalette.For(list.ColorHex).Ink;
         return new TaskItemViewModel(task.Id, task.Title, string.Join(" · ", parts), accent, task.IsDone, ToggleAsync)
         {

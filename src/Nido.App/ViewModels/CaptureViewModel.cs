@@ -29,7 +29,11 @@ public sealed partial class CapturedTaskViewModel : ObservableObject
         ListName = proposed.ListName ?? string.Empty;
         ListBackground = colors?.Pastel ?? Colors.Transparent;
         ListText = colors?.Deep ?? CategoryPalette.Neutral;
-        When = proposed.DueAt is { } due ? Formatting.DayAndTime(due, now) : string.Empty;
+        When = string.Join(" · ", new[]
+        {
+            proposed.DueAt is { } due ? Formatting.DayAndTime(due, now) : string.Empty,
+            proposed.Repeat is { } repeat ? Formatting.Repeat(repeat, proposed.DueAt) : string.Empty,
+        }.Where(p => p.Length > 0));
     }
 
     public ProposedTask Proposed { get; }

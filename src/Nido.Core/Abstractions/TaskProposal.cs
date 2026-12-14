@@ -27,6 +27,7 @@ public enum ProposedTaskKind
 /// <param name="ListName">Nombre de la lista resuelta, para mostrarlo.</param>
 /// <param name="DueAt">Fecha límite; para <see cref="ProposedTaskKind.Update"/>, la que tendrá la tarea.</param>
 /// <param name="PreviousTitle">Para <see cref="ProposedTaskKind.Update"/>: el título antes del cambio, para mostrarlo.</param>
+/// <param name="Repeat">Cada cuánto se repite; <c>null</c> = no se repite (o, al cambiar una tarea, no cambia).</param>
 public sealed record ProposedTask(
     ProposedTaskKind Kind,
     string Title,
@@ -34,7 +35,8 @@ public sealed record ProposedTask(
     Guid? ListId = null,
     string? ListName = null,
     DateTimeOffset? DueAt = null,
-    string? PreviousTitle = null);
+    string? PreviousTitle = null,
+    TaskRepeat? Repeat = null);
 
 /// <summary>
 /// Cambios que el asistente entendió y que esperan la confirmación del usuario
