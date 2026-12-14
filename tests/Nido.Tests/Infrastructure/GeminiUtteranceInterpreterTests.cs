@@ -167,6 +167,92 @@ public class GeminiUtteranceInterpreterTests
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Create(handler).InterpretAsync("hola", Context, cts.Token));
     }
+
+    /// <summary>Así llega en Android un tiempo agotado: el socket se cierra y aparece WebException.</summary>
+    private static StubHttpHandler ClosesSocketWhenCancelled(Func<Task>? beforeWaiting = null) => new(async (_, ct) =>
+    {
+        if (beforeWaiting is not null)
+        {
+            await beforeWaiting();
+        }
+
+        try
+        {
+            await Task.Delay(Timeout.Infinite, ct);
+        }
+        catch (OperationCanceledException)
+        {
+            throw new WebException("Socket closed");
+        }
+
+        return new HttpResponseMessage(HttpStatusCode.OK);
+    });
+
+    [Fact]
+    public async Task Timeout_ThatClosesTheSocket_IsUnavailable()
+    {
+        var result = await Create(ClosesSocketWhenCancelled(), TimeSpan.FromMilliseconds(50)).InterpretAsync("hola", Context);
+
+        Assert.Equal(InterpretationStatus.Unavailable, result.Status);
+    }
+
+    [Fact]
+    public async Task CallerCancellation_ThatClosesTheSocket_IsACancellation()
+    {
+        using var cts = new CancellationTokenSource();
+        var handler = ClosesSocketWhenCancelled(() => cts.CancelAsync());
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Create(handler).InterpretAsync("hola", Context, cts.Token));
+    }
+
+    [Fact]
+    public async Task ConnectionCut_IsUnavailable()
+    {
+        var handler = new StubHttpHandler((_, _) => throw new IOException("Connection reset"));
+
+        var result = await Create(handler).InterpretAsync("hola", Context);
+
+        Assert.Equal(InterpretationStatus.Unavailable, result.Status);
+    }
+
+    [Fact]
+    public async Task AsksForMinimalThinking()
+    {
+        var handler = StubHttpHandler.Returning(HttpStatusCode.OK, GeminiResponse("""{"intent":"unknown","tasks":[]}"""));
+
+        await Create(handler).InterpretAsync("hola", Context);
+
+        var body = JsonNode.Parse(handler.LastBody!)!;
+        Assert.Equal("minimal", body["generationConfig"]!["thinkingConfig"]!["thinkingLevel"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task ModelWithoutThinkingLevel_RetriesWithoutIt_AndRemembers()
+    {
+        var handler = new StubHttpHandler(async (request, ct) =>
+        {
+            var body = await request.Content!.ReadAsStringAsync(ct);
+            var response = body.Contains("thinkingConfig", StringComparison.Ordinal)
+                ? new HttpResponseMessage(HttpStatusCode.BadRequest)
+                {
+                    Content = new StringContent("""{"error":{"code":400,"message":"Thinking level is not supported for this model.","status":"INVALID_ARGUMENT"}}"""),
+                }
+                : new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(GeminiResponse("""{"intent":"query_pending","tasks":[]}""")),
+                };
+            return response;
+        });
+        var interpreter = Create(handler);
+
+        var first = await interpreter.InterpretAsync("¿qué tengo hoy?", Context);
+        var second = await interpreter.InterpretAsync("¿qué tengo hoy?", Context);
+
+        Assert.Equal(InterpretationStatus.Interpreted, first.Status);
+        Assert.Equal(InterpretationStatus.Interpreted, second.Status);
+        Assert.Equal(3, handler.Calls);
+        Assert.Null(JsonNode.Parse(handler.LastBody!)!["generationConfig"]!["thinkingConfig"]);
+    }
 }
 
 public class GeminiProtocolTests

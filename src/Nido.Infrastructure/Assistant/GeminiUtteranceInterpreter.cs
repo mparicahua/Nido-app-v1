@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using Microsoft.Extensions.Logging;
@@ -20,6 +21,9 @@ internal sealed class GeminiUtteranceInterpreter(
 {
     private const string ApiKeyHeader = "x-goog-api-key";
 
+    /// <summary>El modelo rechazó el ajuste de razonamiento una vez: ya no se envía.</summary>
+    private volatile bool _thinkingConfigRejected;
+
     public async Task<InterpretationResult> InterpretAsync(string utterance, InterpretationContext context, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(utterance);
@@ -36,27 +40,24 @@ internal sealed class GeminiUtteranceInterpreter(
 
         try
         {
-            var uri = new Uri(options.Endpoint, $"models/{Uri.EscapeDataString(options.Model)}:generateContent");
-            using var request = new HttpRequestMessage(HttpMethod.Post, uri);
-            request.Headers.Add(ApiKeyHeader, apiKey);
-            request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-            request.Content = new StringContent(
-                GeminiProtocol.BuildRequest(utterance, context).ToJsonString(),
-                Encoding.UTF8,
-                "application/json");
-
-            using var response = await http.SendAsync(request, timeout.Token);
-            var body = await response.Content.ReadAsStringAsync(timeout.Token);
-
-            if (!response.IsSuccessStatusCode)
+            var (status, body) = await SendAsync(utterance, context, apiKey, limitThinking: !_thinkingConfigRejected, timeout.Token);
+            if (!_thinkingConfigRejected && GeminiProtocol.IsThinkingConfigRejected(status, body))
             {
-                if (GeminiProtocol.IsKeyRejected((int)response.StatusCode, body))
+                // El modelo configurado no admite el ajuste de razonamiento: se recuerda y se repite sin él.
+                logger.LogInformation("El modelo de Gemini no acepta el ajuste de razonamiento; se envía sin él.");
+                _thinkingConfigRejected = true;
+                (status, body) = await SendAsync(utterance, context, apiKey, limitThinking: false, timeout.Token);
+            }
+
+            if (status is < 200 or > 299)
+            {
+                if (GeminiProtocol.IsKeyRejected(status, body))
                 {
-                    logger.LogWarning("Gemini rechazó la clave ({StatusCode}).", (int)response.StatusCode);
+                    logger.LogWarning("Gemini rechazó la clave ({StatusCode}).", status);
                     return InterpretationResult.InvalidKey;
                 }
 
-                logger.LogWarning("Gemini respondió {StatusCode}; se usan las reglas locales.", (int)response.StatusCode);
+                logger.LogWarning("Gemini respondió {StatusCode}; se usan las reglas locales.", status);
                 return InterpretationResult.Unavailable;
             }
 
@@ -69,16 +70,45 @@ internal sealed class GeminiUtteranceInterpreter(
 
             return InterpretationResult.Interpreted(interpretation);
         }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        catch (Exception ex) when (cancellationToken.IsCancellationRequested && ex is not OperationCanceledException)
         {
-            logger.LogWarning("Gemini no respondió en {Timeout}.", options.Timeout);
+            // En Android, cancelar una petición cierra el socket y llega como WebException("Socket closed"),
+            // no como cancelación. Quien canceló (el usuario) espera una cancelación.
+            throw new OperationCanceledException("Se canceló la consulta a Gemini.", ex, cancellationToken);
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested && timeout.IsCancellationRequested)
+        {
+            // Se acabó el tiempo. En Android también llega como WebException("Socket closed").
+            logger.LogWarning("Gemini no respondió en {Timeout} ({Error}).", options.Timeout, ex.GetType().Name);
             return InterpretationResult.Unavailable;
         }
-        catch (HttpRequestException ex)
+        catch (Exception ex) when (ex is HttpRequestException or WebException or IOException)
         {
-            // Sin conexión o DNS: no es un error de la app, solo se pierde la IA en este turno.
+            // Sin conexión, DNS o conexión cortada: no es un error de la app, solo se pierde la IA en este turno.
             logger.LogWarning("No se pudo contactar a Gemini: {Message}", ex.Message);
             return InterpretationResult.Unavailable;
         }
+    }
+
+    private async Task<(int Status, string Body)> SendAsync(
+        string utterance,
+        InterpretationContext context,
+        string apiKey,
+        bool limitThinking,
+        CancellationToken cancellationToken)
+    {
+        var uri = new Uri(options.Endpoint, $"models/{Uri.EscapeDataString(options.Model)}:generateContent");
+        using var request = new HttpRequestMessage(HttpMethod.Post, uri);
+        request.Headers.Add(ApiKeyHeader, apiKey);
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        request.Content = new StringContent(
+            GeminiProtocol.BuildRequest(utterance, context, limitThinking).ToJsonString(),
+            Encoding.UTF8,
+            "application/json");
+
+        using var response = await http.SendAsync(request, cancellationToken);
+        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+        return ((int)response.StatusCode, body);
+    }
     }
 }
