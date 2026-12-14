@@ -47,7 +47,11 @@ internal static class GeminiProtocol
     /// </param>
     public static JsonObject BuildRequest(string utterance, InterpretationContext context, bool limitThinking = true)
     {
-        var request = BuildRequestCore(utterance, context);
+        return WithThinking(BuildRequestCore(utterance, context), limitThinking);
+    }
+
+    private static JsonObject WithThinking(JsonObject request, bool limitThinking)
+    {
         if (limitThinking)
         {
             request["generationConfig"]!["thinkingConfig"] = new JsonObject { ["thinkingLevel"] = ThinkingLevel };
@@ -167,22 +171,7 @@ internal static class GeminiProtocol
                 ["type"] = "STRING",
                 ["enum"] = new JsonArray([.. Intents.Keys.Select(k => JsonValue.Create(k))]),
             },
-            ["tasks"] = new JsonObject
-            {
-                ["type"] = "ARRAY",
-                ["items"] = new JsonObject
-                {
-                    ["type"] = "OBJECT",
-                    ["properties"] = new JsonObject
-                    {
-                        ["title"] = new JsonObject { ["type"] = "STRING" },
-                        ["list"] = new JsonObject { ["type"] = "STRING", ["nullable"] = true },
-                        ["due_date"] = new JsonObject { ["type"] = "STRING", ["nullable"] = true, ["description"] = "AAAA-MM-DD" },
-                        ["due_time"] = new JsonObject { ["type"] = "STRING", ["nullable"] = true, ["description"] = "HH:mm" },
-                    },
-                    ["required"] = new JsonArray("title"),
-                },
-            },
+            ["tasks"] = TasksSchema(),
             ["query"] = new JsonObject { ["type"] = "STRING", ["nullable"] = true },
             ["memory"] = new JsonObject { ["type"] = "STRING", ["nullable"] = true },
             ["list"] = new JsonObject { ["type"] = "STRING", ["nullable"] = true },
@@ -194,6 +183,98 @@ internal static class GeminiProtocol
                 ["nullable"] = true,
                 ["items"] = new JsonObject { ["type"] = "STRING" },
             },
+        },
+        ["required"] = new JsonArray("intent", "tasks"),
+    };
+
+    private static JsonObject TasksSchema() => new()
+    {
+        ["type"] = "ARRAY",
+        ["items"] = new JsonObject
+        {
+            ["type"] = "OBJECT",
+            ["properties"] = new JsonObject
+            {
+                ["title"] = new JsonObject { ["type"] = "STRING" },
+                ["list"] = new JsonObject { ["type"] = "STRING", ["nullable"] = true },
+                ["due_date"] = new JsonObject { ["type"] = "STRING", ["nullable"] = true, ["description"] = "AAAA-MM-DD" },
+                ["due_time"] = new JsonObject { ["type"] = "STRING", ["nullable"] = true, ["description"] = "HH:mm" },
+            },
+            ["required"] = new JsonArray("title"),
+        },
+    };
+
+    /// <summary>Petición para leer las tareas escritas en una foto (pantalla Capturar).</summary>
+    public static JsonObject BuildNoteRequest(NoteImage image, InterpretationContext context, bool limitThinking = true) =>
+        WithThinking(BuildNoteRequestCore(image, context), limitThinking);
+
+    private static JsonObject BuildNoteRequestCore(NoteImage image, InterpretationContext context) => new()
+    {
+        ["systemInstruction"] = new JsonObject
+        {
+            ["parts"] = new JsonArray(new JsonObject { ["text"] = NoteInstruction(context) }),
+        },
+        ["contents"] = new JsonArray(new JsonObject
+        {
+            ["role"] = "user",
+            ["parts"] = new JsonArray(
+                new JsonObject
+                {
+                    ["inlineData"] = new JsonObject
+                    {
+                        ["mimeType"] = image.MimeType,
+                        ["data"] = Convert.ToBase64String(image.Content.Span),
+                    },
+                },
+                new JsonObject { ["text"] = "Lee las tareas de esta nota." }),
+        }),
+        ["generationConfig"] = new JsonObject
+        {
+            ["temperature"] = 0,
+            ["responseMimeType"] = "application/json",
+            ["responseSchema"] = NoteResponseSchema(),
+        },
+    };
+
+    /// <summary>Instrucciones para leer una nota: una tarea por cosa escrita, sin inventar.</summary>
+    public static string NoteInstruction(InterpretationContext context)
+    {
+        var today = context.Today;
+        var lists = context.ListNames.Count == 0
+            ? "(no hay listas)"
+            : string.Join(", ", context.ListNames.Select(n => $"\"{n}\""));
+
+        return $"""
+            Eres el lector de notas de Nido, una app personal de tareas en español.
+            Recibes la foto de una nota escrita a mano o impresa, una lista o una pizarra, y devuelves
+            solo JSON según el esquema:
+
+            - intent: "create_tasks" si hay tareas o cosas por hacer o comprar escritas; "unknown" si
+              no hay texto legible o lo escrito no son tareas.
+            - tasks: un elemento por cada tarea escrita, en el orden de la nota.
+            - Títulos breves en español, con mayúscula inicial e incluyendo la acción ("Pagar el recibo
+              de luz", "Cita con el dentista"). Completa abreviaturas obvias ("p/" es "para").
+            - "list": solo si la tarea encaja claramente en una de estas listas; usa su nombre exacto:
+              {lists}.
+            - "due_date" (AAAA-MM-DD) y "due_time" (HH:mm, 24 h): solo si la nota los escribe. Hoy es
+              {today.ToString("dddd", Spanish)} {today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)};
+              una fecha sin año es la próxima vez que llega ese día. "Viernes" es el próximo viernes.
+            - Omite lo que no se pueda leer y lo tachado. No inventes tareas ni datos.
+            """;
+    }
+
+    /// <summary>Esquema de la lectura de una nota: solo tareas.</summary>
+    public static JsonObject NoteResponseSchema() => new()
+    {
+        ["type"] = "OBJECT",
+        ["properties"] = new JsonObject
+        {
+            ["intent"] = new JsonObject
+            {
+                ["type"] = "STRING",
+                ["enum"] = new JsonArray("create_tasks", "unknown"),
+            },
+            ["tasks"] = TasksSchema(),
         },
         ["required"] = new JsonArray("intent", "tasks"),
     };

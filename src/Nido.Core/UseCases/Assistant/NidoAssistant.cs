@@ -44,7 +44,7 @@ public sealed class NidoAssistant(
     public const string InvalidKeyNote = "(Tu clave de Gemini no funcionó y usé las reglas locales: revísala en Ajustes).";
 
     /// <summary>Hora para tareas con fecha pero sin hora ("mañana").</summary>
-    public static readonly TimeOnly DefaultDueTime = new(9, 0);
+    public static readonly TimeOnly DefaultDueTime = TaskProposalBuilder.DefaultDueTime;
 
     private const int PendingSearchLimit = 10;
     private const int MaxTitlesInReply = 5;
@@ -141,19 +141,7 @@ public sealed class NidoAssistant(
         InterpretationContext context,
         EntitySource source)
     {
-        var items = interpreted
-            .Where(t => !string.IsNullOrWhiteSpace(t.Title))
-            .Select(t =>
-            {
-                var list = ResolveList(t.ListName, allLists);
-                return new ProposedTask(
-                    ProposedTaskKind.Create,
-                    Title(t.Title),
-                    ListId: list?.Id,
-                    ListName: list?.Name,
-                    DueAt: ToDueAt(t, context));
-            })
-            .ToList();
+        var items = TaskProposalBuilder.CreateItems(interpreted, allLists, context);
 
         if (items.Count == 0)
         {
@@ -194,7 +182,7 @@ public sealed class NidoAssistant(
             }
             else if (match is null)
             {
-                items.Add(new ProposedTask(ProposedTaskKind.LogDoneNew, Title(done.Title)));
+                items.Add(new ProposedTask(ProposedTaskKind.LogDoneNew, TaskProposalBuilder.Title(done.Title)));
             }
         }
 
@@ -239,7 +227,7 @@ public sealed class NidoAssistant(
 
         if (!string.IsNullOrWhiteSpace(interpretation.ListName))
         {
-            if (ResolveList(interpretation.ListName, allLists) is not { } list)
+            if (TaskProposalBuilder.ResolveList(interpretation.ListName, allLists) is not { } list)
             {
                 var names = allLists.Select(l => l.Name).ToList();
                 var text = names.Count == 0
@@ -326,7 +314,7 @@ public sealed class NidoAssistant(
         var change = interpretation.Tasks[0];
         var changes = new List<string>();
 
-        var title = string.IsNullOrWhiteSpace(change.Title) ? target.Title : Title(change.Title);
+        var title = string.IsNullOrWhiteSpace(change.Title) ? target.Title : TaskProposalBuilder.Title(change.Title);
         if (!string.Equals(title, target.Title, StringComparison.Ordinal))
         {
             changes.Add($"se llamará «{title}»");
@@ -334,7 +322,7 @@ public sealed class NidoAssistant(
 
         var listId = target.ListId;
         var listName = allLists.FirstOrDefault(l => l.Id == target.ListId)?.Name;
-        if (ResolveList(change.ListName, allLists) is { } newList && newList.Id != target.ListId)
+        if (TaskProposalBuilder.ResolveList(change.ListName, allLists) is { } newList && newList.Id != target.ListId)
         {
             (listId, listName) = (newList.Id, newList.Name);
             changes.Add($"pasa a {newList.Name}");
@@ -347,7 +335,7 @@ public sealed class NidoAssistant(
             var keepDay = change.DueDate is null && target.DueAt is { } current
                 ? DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(current, context.TimeZone).DateTime)
                 : (DateOnly?)null;
-            dueAt = ToDueAt(change with { DueDate = change.DueDate ?? keepDay }, context);
+            dueAt = TaskProposalBuilder.ToDueAt(change with { DueDate = change.DueDate ?? keepDay }, context);
             if (dueAt != target.DueAt)
             {
                 changes.Add($"queda para {RelativeDay(dueAt!.Value, context)}");
@@ -375,7 +363,7 @@ public sealed class NidoAssistant(
         var missing = new List<string>();
         foreach (var wanted in interpreted.Where(t => !string.IsNullOrWhiteSpace(t.Title)))
         {
-            var list = ResolveList(wanted.ListName, allLists);
+            var list = TaskProposalBuilder.ResolveList(wanted.ListName, allLists);
             var match = await FindPendingAsync(wanted.Title, list?.Id, cancellationToken);
             if (match is null)
             {
@@ -484,40 +472,6 @@ public sealed class NidoAssistant(
         names.Count == 1 ? names[0] : $"{string.Join(", ", names.Take(names.Count - 1))} y {names[^1]}";
 
     private static string QuotedNames(List<string> names) => JoinNames([.. names.Select(n => $"«{n}»")]);
-
-    private static TaskList? ResolveList(string? name, IReadOnlyList<TaskList> allLists)
-    {
-        var wanted = TextNormalizer.Normalize(name);
-        if (wanted.Length == 0)
-        {
-            return null;
-        }
-
-        return allLists.FirstOrDefault(l => TextNormalizer.Normalize(l.Name) == wanted)
-               ?? allLists.FirstOrDefault(l =>
-               {
-                   var listName = TextNormalizer.Normalize(l.Name);
-                   return listName.Contains(wanted, StringComparison.Ordinal) || wanted.Contains(listName, StringComparison.Ordinal);
-               });
-    }
-
-    private static DateTimeOffset? ToDueAt(InterpretedTask task, InterpretationContext context)
-    {
-        if (task.DueDate is null && task.DueTime is null)
-        {
-            return null;
-        }
-
-        var date = task.DueDate ?? context.Today;
-        var local = date.ToDateTime(task.DueTime ?? DefaultDueTime, DateTimeKind.Unspecified);
-        return new DateTimeOffset(local, context.TimeZone.GetUtcOffset(local));
-    }
-
-    private static string Title(string text)
-    {
-        var title = RuleBasedInterpreter.Capitalize(text.Trim());
-        return title.Length <= TaskItem.MaxTitleLength ? title : title[..TaskItem.MaxTitleLength].TrimEnd();
-    }
 
     /// <summary>": pan, leche y huevos" (o nada si son demasiadas para leerlas en voz alta).</summary>
     private static string TitlesSuffix(List<ProposedTask> items)

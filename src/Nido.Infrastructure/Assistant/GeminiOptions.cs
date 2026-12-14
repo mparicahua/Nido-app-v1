@@ -17,4 +17,7 @@ public sealed class GeminiOptions
     /// petición lleva la conversación reciente y todas las intenciones, 10 s se quedaba corto.
     /// </summary>
     public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(15);
+
+    /// <summary>Tiempo máximo para leer una foto: subir la imagen y leer letra a mano tarda más.</summary>
+    public TimeSpan PhotoTimeout { get; set; } = TimeSpan.FromSeconds(30);
 }

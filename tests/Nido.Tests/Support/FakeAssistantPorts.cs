@@ -63,3 +63,17 @@ internal sealed class StubHttpHandler(Func<HttpRequestMessage, CancellationToken
         return await respond(request, cancellationToken);
     }
 }
+
+/// <summary>Lector de fotos falso: devuelve un resultado preparado y recuerda la foto que recibió.</summary>
+internal sealed class FakeNoteReader : INoteReader
+{
+    public NoteReadResult Next { get; set; } = NoteReadResult.NotConfigured;
+
+    public List<NoteImage> Received { get; } = [];
+
+    public Task<NoteReadResult> ReadAsync(NoteImage image, InterpretationContext context, CancellationToken cancellationToken = default)
+    {
+        Received.Add(image);
+        return Task.FromResult(Next);
+    }
+}
