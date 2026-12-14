@@ -33,6 +33,10 @@ internal sealed class TaskRecord
     [Column("source")]
     public int Source { get; set; }
 
+    /// <summary>Cada cuánto se repite (<c>TaskRepeat</c>); 0 = no se repite.</summary>
+    [Column("repeat")]
+    public int Repeat { get; set; }
+
     [Column("created_at")]
     public long CreatedAt { get; set; }
 

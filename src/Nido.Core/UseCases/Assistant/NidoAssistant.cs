@@ -342,12 +342,21 @@ public sealed class NidoAssistant(
             }
         }
 
+        TaskRepeat? repeat = null;
+        if (change.Repeat is { } newRepeat && newRepeat != target.Repeat)
+        {
+            repeat = newRepeat;
+            changes.Add(newRepeat == TaskRepeat.None
+                ? "deja de repetirse"
+                : $"se repite {TaskRepeatRules.Describe(newRepeat, dueAt, context.TimeZone)}");
+        }
+
         if (changes.Count == 0)
         {
             return new AssistantReply($"«{target.Title}» ya está así. ¿Qué quieres cambiarle?", AssistantIntent.EditTask);
         }
 
-        var item = new ProposedTask(ProposedTaskKind.Update, title, target.Id, listId, listName, dueAt, target.Title);
+        var item = new ProposedTask(ProposedTaskKind.Update, title, target.Id, listId, listName, dueAt, target.Title, repeat);
         var text = $"¿Cambio «{target.Title}»? {RuleBasedInterpreter.Capitalize(JoinNames(changes))}.";
         return new AssistantReply(text, AssistantIntent.EditTask, new TaskProposal(AssistantIntent.EditTask, [item], source));
     }

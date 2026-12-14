@@ -1,3 +1,5 @@
+using Nido.Core.Entities;
+
 namespace Nido.Core.Abstractions;
 
 /// <summary>Una tarea tal como la entendió el intérprete, antes de resolverla contra los datos.</summary>
@@ -5,7 +7,8 @@ namespace Nido.Core.Abstractions;
 /// <param name="ListName">Lista mencionada ("compras"), si la hay.</param>
 /// <param name="DueDate">Fecha local de vencimiento, si se mencionó.</param>
 /// <param name="DueTime">Hora local, si se mencionó.</param>
-public sealed record InterpretedTask(string Title, string? ListName = null, DateOnly? DueDate = null, TimeOnly? DueTime = null);
+/// <param name="Repeat">Cada cuánto se repite ("todos los lunes"); <c>null</c> si no lo dice.</param>
+public sealed record InterpretedTask(string Title, string? ListName = null, DateOnly? DueDate = null, TimeOnly? DueTime = null, TaskRepeat? Repeat = null);
 
 /// <summary>Salida estructurada del intérprete: intención, tareas y consulta.</summary>
 /// <param name="Tasks">

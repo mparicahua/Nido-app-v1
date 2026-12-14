@@ -45,6 +45,12 @@ public sealed partial class SettingsViewModel(
     public partial bool RemindersEnabled { get; set; }
 
     [ObservableProperty]
+    public partial bool MorningSummaryEnabled { get; set; }
+
+    [ObservableProperty]
+    public partial TimeSpan? MorningSummaryTime { get; set; } = ReminderService.DefaultMorningTime;
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasRemindersNote))]
     public partial string RemindersNote { get; set; } = string.Empty;
 
@@ -86,6 +92,8 @@ public sealed partial class SettingsViewModel(
         LoadThemeOptions();
         _loadingReminders = true;
         RemindersEnabled = reminders.IsEnabled;
+        MorningSummaryEnabled = reminders.IsMorningSummaryEnabled;
+        MorningSummaryTime = reminders.MorningSummaryTime;
         _loadingReminders = false;
         try
         {
@@ -153,6 +161,32 @@ public sealed partial class SettingsViewModel(
         {
             _ = ApplyRemindersAsync(value);
         }
+    }
+
+    partial void OnMorningSummaryEnabledChanged(bool value)
+    {
+        if (!_loadingReminders)
+        {
+            _ = ApplyMorningSummaryAsync(value);
+        }
+    }
+
+    partial void OnMorningSummaryTimeChanged(TimeSpan? value)
+    {
+        if (!_loadingReminders && value is { } time)
+        {
+            reminders.MorningSummaryTime = time;
+            reminders.ScheduleMorningSummary();
+        }
+    }
+
+    private async Task ApplyMorningSummaryAsync(bool enabled)
+    {
+        reminders.IsMorningSummaryEnabled = enabled;
+        reminders.ScheduleMorningSummary();
+        RemindersNote = enabled && !await reminders.EnsurePermissionAsync(askAgain: true)
+            ? "Android no deja mostrar notificaciones a Nido. Actívalas en los ajustes del teléfono."
+            : string.Empty;
     }
 
     private async Task ApplyRemindersAsync(bool enabled)

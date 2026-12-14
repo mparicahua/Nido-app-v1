@@ -81,7 +81,7 @@ public sealed class ReminderReceiver : BroadcastReceiver
     }
 }
 
-/// <summary>Al reiniciar el teléfono (o actualizar la app) vuelve a programar los avisos guardados.</summary>
+/// <summary>Al reiniciar el teléfono (o actualizar la app) vuelve a programar los avisos guardados y el resumen.</summary>
 [BroadcastReceiver(Enabled = true, Exported = true)]
 [IntentFilter(new[] { Intent.ActionBootCompleted, "android.intent.action.MY_PACKAGE_REPLACED" })]
 public sealed class ReminderBootReceiver : BroadcastReceiver
@@ -91,6 +91,7 @@ public sealed class ReminderBootReceiver : BroadcastReceiver
         if (context is not null)
         {
             ReminderAlarms.RescheduleSaved(context);
+            MorningSummaryAlarm.ScheduleNext(context);
         }
     }
 }

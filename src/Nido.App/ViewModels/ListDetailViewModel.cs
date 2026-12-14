@@ -80,7 +80,11 @@ public sealed partial class ListDetailViewModel(
                 {
                     var meta = task.IsDone
                         ? Formatting.DayAndTime(task.CompletedAt!.Value, now)
-                        : task.DueAt is { } due ? Formatting.DayAndTime(due, now) : string.Empty;
+                        : string.Join(" · ", new[]
+                        {
+                            task.DueAt is { } due ? Formatting.DayAndTime(due, now) : string.Empty,
+                            Formatting.Repeat(task.Repeat, task.DueAt),
+                        }.Where(p => p.Length > 0));
                     return new TaskItemViewModel(task.Id, task.Title, meta, Accent, task.IsDone, ToggleAsync);
                 }));
                 if (group.Count > 0)

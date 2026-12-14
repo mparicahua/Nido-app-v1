@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Nido.Core.Abstractions;
+using Nido.Core.Entities;
 
 namespace Nido.Infrastructure.Assistant;
 
@@ -19,6 +20,21 @@ internal static class GeminiProtocol
     public const int MaxOptions = 4;
 
     private static readonly CultureInfo Spanish = CultureInfo.GetCultureInfo("es");
+
+    private static readonly Dictionary<string, TaskRepeat> Repeats = new(StringComparer.Ordinal)
+    {
+        ["none"] = TaskRepeat.None,
+        ["daily"] = TaskRepeat.Daily,
+        ["weekdays"] = TaskRepeat.Weekdays,
+        ["weekly"] = TaskRepeat.Weekly,
+        ["monthly"] = TaskRepeat.Monthly,
+    };
+
+    /// <summary>Cómo pedir que una tarea se repita (igual en frases y en fotos).</summary>
+    private const string RepeatRule =
+        "\"repeat\": si la tarea se repite: \"daily\" (todos los días), \"weekdays\" (de lunes a viernes), " +
+        "\"weekly\" (cada semana o \"todos los lunes\"; pon en \"due_date\" el primer lunes), \"monthly\" " +
+        "(cada mes o \"el 5 de cada mes\"; pon en \"due_date\" el primer día 5). Si no se repite, null.";
 
     /// <summary>Cómo leer una hora sin "de la mañana" ni "de la tarde" (igual que las reglas locales).</summary>
     private const string HourRule =
@@ -139,6 +155,8 @@ internal static class GeminiProtocol
               una hora ("pagar el agua el viernes a las 5" lleva los dos). Hoy es
               {today.ToString("dddd", Spanish)} {today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}.
               Un día de la semana es el próximo que llega. {HourRule}
+            - {RepeatRule} Al cambiar una tarea ("que se repita cada mes", "que ya no se repita"), pon
+              en "repeat" lo nuevo ("none" para que deje de repetirse).
             - No inventes tareas ni datos que el usuario no dijo.
             {RecentConversation(context)}
             """;
@@ -205,6 +223,12 @@ internal static class GeminiProtocol
                 ["list"] = new JsonObject { ["type"] = "STRING", ["nullable"] = true },
                 ["due_date"] = new JsonObject { ["type"] = "STRING", ["nullable"] = true, ["description"] = "AAAA-MM-DD" },
                 ["due_time"] = new JsonObject { ["type"] = "STRING", ["nullable"] = true, ["description"] = "HH:mm" },
+                ["repeat"] = new JsonObject
+                {
+                    ["type"] = "STRING",
+                    ["nullable"] = true,
+                    ["enum"] = new JsonArray([.. Repeats.Keys.Select(k => JsonValue.Create(k))]),
+                },
             },
             ["required"] = new JsonArray("title"),
         },
@@ -266,6 +290,7 @@ internal static class GeminiProtocol
               {today.ToString("dddd", Spanish)} {today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)};
               una fecha sin año es la próxima vez que llega ese día. "Viernes" es el próximo viernes.
               {HourRule}
+            - {RepeatRule}
             - Omite lo que no se pueda leer y lo tachado. No inventes tareas ni datos.
             """;
     }
@@ -355,7 +380,8 @@ internal static class GeminiProtocol
                             title ?? string.Empty,
                             GetString(item, "list"),
                             ParseDate(GetString(item, "due_date")),
-                            ParseTime(GetString(item, "due_time"))));
+                            ParseTime(GetString(item, "due_time")),
+                            GetString(item, "repeat") is { } repeat && Repeats.TryGetValue(repeat, out var value) ? (TaskRepeat?)value : null));
                     }
                 }
             }

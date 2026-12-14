@@ -47,6 +47,15 @@ public sealed class SqliteRepositoryTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Task_RoundTripsRepeat()
+    {
+        var task = TaskItem.Create(Guid.CreateVersion7(), "Sacar la basura", _db.Clock.GetUtcNow(), repeat: TaskRepeat.Weekdays);
+        await Tasks.AddAsync(task);
+
+        Assert.Equal(TaskRepeat.Weekdays, (await Tasks.GetByIdAsync(task.Id))!.Repeat);
+    }
+
+    [Fact]
     public async Task SoftDeletedTask_IsHiddenButRowIsKept()
     {
         var now = _db.Clock.GetUtcNow();

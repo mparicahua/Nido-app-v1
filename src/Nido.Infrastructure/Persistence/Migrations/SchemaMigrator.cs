@@ -12,6 +12,7 @@ internal static class SchemaMigrator
     private static readonly IReadOnlyList<string[]> Migrations =
     [
         V1InitialSchema.Statements,
+        V2TaskRepeat.Statements,
     ];
 
     public static int LatestVersion => Migrations.Count;

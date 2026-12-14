@@ -65,7 +65,7 @@ src/
     Persistence/       NidoDatabase, RecordMapper
       Records/         Filas de SQLite (DTOs con atributos de sqlite-net)
       Repositories/    Implementaciones Sqlite*Repository
-      Migrations/      SchemaMigrator + V1InitialSchema (SQL explícito)
+      Migrations/      SchemaMigrator + V1InitialSchema, V2TaskRepeat (SQL explícito)
     Assistant/         GeminiUtteranceInterpreter, GeminiProtocol (petición y esquema JSON), GeminiOptions
     Seeding/           DemoDataSeeder (datos de la fase 0)
     DependencyInjection.cs
@@ -145,6 +145,7 @@ Los enums se guardan como `INTEGER` con valores explícitos en C# (nunca se reor
 | `status` | INTEGER | `0` pendiente · `1` hecha. |
 | `completed_at` | INTEGER NULL | Última vez que se marcó como hecha (estado actual). |
 | `source` | INTEGER | `0` manual · `1` voz · `2` asistente · `3` foto. |
+| `repeat` | INTEGER | `0` no se repite · `1` diaria · `2` de lunes a viernes · `3` semanal · `4` mensual (migración V2). |
 
 Índices: `(list_id)` y `(status, due_at)` parciales sobre filas activas; `(updated_at)`; `(is_dirty)` parcial.
 
@@ -420,6 +421,32 @@ Cada tarea pendiente con fecha y hora en el futuro tiene un aviso del teléfono 
   (Android 13+). `SCHEDULE_EXACT_ALARM` permite la hora exacta; sin él (Android 14+ puede negarlo),
   el aviso llega con unos minutos de margen. `RECEIVE_BOOT_COMPLETED` para reprogramar al reiniciar.
 
+### Tareas que se repiten
+
+Una tarea puede repetirse (`TaskRepeat`, columna `repeat` desde la migración V2): todos los días,
+de lunes a viernes, cada semana o cada mes.
+
+- **Al marcarla como hecha** (`CompleteTaskUseCase` o el asistente) se crea una tarea nueva,
+  pendiente, con la próxima fecha (`TaskItem.NextOccurrence`). La hecha queda en el historial como
+  cualquier otra, así "¿cuándo saqué la basura?" sigue funcionando.
+- **La próxima fecha** la calcula `TaskRepeatRules.NextDue`: avanza desde la fecha de la tarea hasta
+  la primera que aún no pasó (si se atrasó dos semanas, no deja dos pendientes). Conserva la hora;
+  las mensuales conservan el día del mes y caen el último día si el mes es más corto.
+- **Se dice** con la voz, en Capturar o al editar: "todos los lunes", "cada día", "de lunes a
+  viernes", "el 5 de cada mes", "que ya no se repita". Gemini devuelve `repeat`; las reglas locales
+  entienden las mismas frases.
+
+### Resumen de la mañana
+
+Un aviso diario, a la hora que el usuario elige en Perfil (7:30 por defecto, se puede apagar), con
+lo atrasado y lo que vence hoy.
+
+- **Qué dice** lo arma `MorningSummaryUseCase` (Core) en el momento del aviso, así nunca muestra
+  tareas viejas: "Hoy tienes 3 tareas (1 atrasada)" y una línea por tarea con su hora.
+- **Cómo**: `IMorningSummaryScheduler`; en Android, `MorningSummaryAlarm` programa solo la próxima
+  alarma y `MorningSummaryReceiver` muestra la notificación (canal "Resumen de la mañana") y
+  programa la del día siguiente. `ReminderBootReceiver` la reprograma al reiniciar.
+
 ### Capturar (texto o foto de una nota)
 
 - **Qué hace**: `CaptureTasksUseCase` (Core) saca tareas de un texto pegado o de la foto de una
@@ -557,6 +584,6 @@ dispositivos hayan sincronizado después de esa fecha.
 | Fase | Alcance |
 |---|---|
 | **0** ✅ | Arquitectura, modelo de datos, pantallas con datos de demo, orbe, CI. |
-| **1** (esta) | Voz real: reconocimiento (Android SpeechRecognizer) y síntesis (TTS); permiso de micrófono. Gemini interpreta lo que dices (JSON estructurado) con respaldo por reglas; confirmación "Entendí N tareas"; registrar lo hecho ("ya compré aceite"); Ajustes para reemplazar la clave (por defecto desde el secreto de CI) con `SecureStorage`. |
-| 2 | Sincronización con Supabase (este plan), autenticación y RLS. |
-| 3 | Recordatorios y notificaciones locales; widgets. |
+| **1** ✅ | Voz real: reconocimiento (Android SpeechRecognizer) y síntesis (TTS); permiso de micrófono. Gemini interpreta lo que dices (JSON estructurado) con respaldo por reglas; confirmación "Entendí N tareas"; registrar lo hecho ("ya compré aceite"); Ajustes para reemplazar la clave (por defecto desde el secreto de CI) con `SecureStorage`. |
+| **2** (esta) | Tareas que se repiten (al marcar una se crea la siguiente) y resumen de la mañana a la hora elegida. Los avisos a la hora de cada tarea ya llegaron con la fase 1. |
+| 3 | Sincronización con Supabase, autenticación y RLS; widgets. |

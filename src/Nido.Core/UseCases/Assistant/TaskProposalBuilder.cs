@@ -29,7 +29,8 @@ public static class TaskProposalBuilder
                         Title(t.Title),
                         ListId: list?.Id,
                         ListName: list?.Name,
-                        DueAt: ToDueAt(t, context));
+                        DueAt: ToDueAt(t, context),
+                        Repeat: t.Repeat is TaskRepeat.None ? null : t.Repeat);
                 }),
         ];
 

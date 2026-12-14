@@ -1,4 +1,6 @@
 using System.Globalization;
+using Nido.Core.Common;
+using Nido.Core.Entities;
 
 namespace Nido.App.ViewModels;
 
@@ -30,6 +32,10 @@ internal static class Formatting
         var text = moment.ToLocalTime().ToString("dddd, d 'de' MMMM", Spanish);
         return char.ToUpper(text[0], Spanish) + text[1..];
     }
+
+    /// <summary>"↻ cada lunes" para una tarea que se repite; vacío si no se repite.</summary>
+    public static string Repeat(TaskRepeat repeat, DateTimeOffset? dueAt) =>
+        repeat == TaskRepeat.None ? string.Empty : $"↻ {TaskRepeatRules.Describe(repeat, dueAt, TimeZoneInfo.Local)}";
 
     public static Color ParseColor(string hex) => Color.FromArgb(hex);
 

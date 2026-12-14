@@ -1,4 +1,5 @@
 using Nido.Core.Abstractions;
+using Nido.Core.Entities;
 using Nido.Core.UseCases.Assistant;
 using Nido.Tests.Support;
 
@@ -280,4 +281,41 @@ public class RuleBasedInterpreterTests
         Assert.Equal(Today.AddDays(1), task.DueDate);
         Assert.Equal(new TimeOnly(8, 0), task.DueTime);
     }
+
+    [Fact]
+    public void TodosLosLunesALasOcho_SeRepiteCadaSemana()
+    {
+        var task = RuleBasedInterpreter.ReadTask("sacar la basura todos los lunes a las 8", Context);
+
+        Assert.Equal("Sacar la basura", task.Title);
+        Assert.Equal(TaskRepeat.Weekly, task.Repeat);
+        Assert.Equal(new DateOnly(2026, 12, 14), task.DueDate);   // hoy es domingo 13
+        Assert.Equal(new TimeOnly(8, 0), task.DueTime);
+    }
+
+    [Fact]
+    public void El5DeCadaMes_SeRepiteCadaMes()
+    {
+        var task = RuleBasedInterpreter.ReadTask("pagar el agua el 5 de cada mes", Context);
+
+        Assert.Equal("Pagar el agua", task.Title);
+        Assert.Equal(TaskRepeat.Monthly, task.Repeat);
+        Assert.Equal(new DateOnly(2027, 1, 5), task.DueDate);
+    }
+
+    [Theory]
+    [InlineData("regar las plantas todos los días", TaskRepeat.Daily)]
+    [InlineData("regar las plantas de lunes a viernes", TaskRepeat.Weekdays)]
+    [InlineData("regar las plantas cada semana", TaskRepeat.Weekly)]
+    public void FormasDeRepetir(string text, TaskRepeat repeat)
+    {
+        var task = RuleBasedInterpreter.ReadTask(text, Context);
+
+        Assert.Equal("Regar las plantas", task.Title);
+        Assert.Equal(repeat, task.Repeat);
+    }
+
+    [Fact]
+    public void UnaTareaNormal_NoSeRepite() =>
+        Assert.Null(RuleBasedInterpreter.ReadTask("comprar flores el lunes", Context).Repeat);
 }
