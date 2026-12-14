@@ -94,7 +94,8 @@ public sealed partial class TodayViewModel(
                     char.ToUpper(letter[0], Formatting.Spanish) + letter[1..],
                     day.Date.Day.ToString(Formatting.Spanish),
                     day.IsToday,
-                    day.PendingCount > 0));
+                    day.PendingCount > 0,
+                    new AsyncRelayCommand(() => OpenWeekAsync(day.Date))));
             }
 
             if (_filter is { } selected && !_lists.ContainsKey(selected))
@@ -122,6 +123,19 @@ public sealed partial class TodayViewModel(
         finally
         {
             IsRefreshing = false;
+        }
+    }
+
+    /// <summary>Abre la Semana en el día tocado de la tira.</summary>
+    private async Task OpenWeekAsync(DateOnly date)
+    {
+        try
+        {
+            await navigation.GoToWeekAsync(date);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "No se pudo abrir la Semana.");
         }
     }
 

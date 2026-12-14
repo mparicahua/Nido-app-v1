@@ -81,6 +81,9 @@
                                         StrokeShape="RoundRectangle 18"
                                         StrokeThickness="1"
                                         WidthRequest="44">
+                                        <Border.GestureRecognizers>
+                                            <TapGestureRecognizer Command="{Binding OpenCommand}" />
+                                        </Border.GestureRecognizers>
                                         <Border.Triggers>
                                             <DataTrigger
                                                 Binding="{Binding IsToday}"

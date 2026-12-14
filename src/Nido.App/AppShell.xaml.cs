@@ -9,6 +9,7 @@ public partial class AppShell : Shell
         InitializeComponent();
         Routing.RegisterRoute(AppRoutes.ListDetail, typeof(ListDetailPage));
         Routing.RegisterRoute(AppRoutes.ConfirmTasks, typeof(ConfirmTasksPage));
+        Routing.RegisterRoute(AppRoutes.Week, typeof(WeekPage));
     }
 
     /// <summary>
@@ -47,4 +48,6 @@ public static class AppRoutes
     public const string ListDetail = "list-detail";
 
     public const string ConfirmTasks = "confirm-tasks";
+
+    public const string Week = "week";
 }

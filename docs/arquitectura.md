@@ -92,6 +92,7 @@ tests/
 | **Hablar** | Pantalla oscura que empieza a escuchar al abrirse: lo que dijiste en grande, orbe, respuesta de Nido, sugerencias; ✕ vuelve, ✓ abre la conversación | **Voz real**: reconocimiento nativo de Android y síntesis de voz; respuesta de `NidoAssistant` |
 | **Listas** | "Tus listas": tarjetas pastel por categoría con sus pendientes; detalle con casillas por sección y alta de elementos | SQLite |
 | **Nido (chat)** | Conversación escrita con Nido, con micrófono para pasar a la voz | `NidoAssistant` (Gemini o reglas locales) |
+| **Semana** | Se abre tocando un día de la tira de "Hoy": lunes a domingo, tareas y eventos del calendario del teléfono, aviso de choques con "Mover a las …" o "Dejarlo así" | `GetWeekAgendaUseCase`, `ICalendarReader`, `RescheduleTaskUseCase` |
 | **Confirmar** | "Entendí N tareas": lo que Nido entendió, editable, antes de guardarlo | `TaskProposal` → `ApplyTaskProposalUseCase` |
 | **Perfil** | El día en números, tema (Claro, Oscuro, Auto), clave de Gemini y privacidad | `SecureStorage`, `Preferences` |
 
@@ -447,6 +448,21 @@ lo atrasado y lo que vence hoy.
   alarma y `MorningSummaryReceiver` muestra la notificación (canal "Resumen de la mañana") y
   programa la del día siguiente. `ReminderBootReceiver` la reprograma al reiniciar.
 
+### Semana y choques con el calendario
+
+La pantalla Semana junta las tareas con hora de Nido y los eventos del calendario del teléfono.
+
+- **Calendario**: `ICalendarReader` (Core). En Android, `AndroidCalendarReader` lee
+  `CalendarContract.Instances` (ya expande los eventos que se repiten), **solo lectura**: Nido nunca
+  escribe en el calendario. Se activa con el interruptor "Ver mi calendario", que pide el permiso
+  `READ_CALENDAR`; sin permiso la Semana muestra solo las tareas.
+- **Choques**: una tarea con hora ocupa 30 minutos (`ScheduleRules.TaskDuration`). Choca si empieza
+  dentro de un evento con hora; los de todo el día no chocan.
+- **Hueco sugerido**: `ScheduleRules.SuggestSlot` busca, entre 7:00 y 22:00 y nunca en el pasado,
+  el hueco libre de al menos 30 minutos justo antes del evento (como mucho una hora antes); si no
+  hay, el primero después. "Mover a las …" cambia la hora con `RescheduleTaskUseCase` y reprograma
+  el aviso. "Dejarlo así" oculta ese choque mientras la tarea siga a la misma hora.
+
 ### Capturar (texto o foto de una nota)
 
 - **Qué hace**: `CaptureTasksUseCase` (Core) saca tareas de un texto pegado o de la foto de una
@@ -585,5 +601,6 @@ dispositivos hayan sincronizado después de esa fecha.
 |---|---|
 | **0** ✅ | Arquitectura, modelo de datos, pantallas con datos de demo, orbe, CI. |
 | **1** ✅ | Voz real: reconocimiento (Android SpeechRecognizer) y síntesis (TTS); permiso de micrófono. Gemini interpreta lo que dices (JSON estructurado) con respaldo por reglas; confirmación "Entendí N tareas"; registrar lo hecho ("ya compré aceite"); Ajustes para reemplazar la clave (por defecto desde el secreto de CI) con `SecureStorage`. |
-| **2** (esta) | Tareas que se repiten (al marcar una se crea la siguiente) y resumen de la mañana a la hora elegida. Los avisos a la hora de cada tarea ya llegaron con la fase 1. |
-| 3 | Sincronización con Supabase, autenticación y RLS; widgets. |
+| **2** ✅ | Tareas que se repiten (al marcar una se crea la siguiente) y resumen de la mañana a la hora elegida. Los avisos a la hora de cada tarea ya llegaron con la fase 1. |
+| **3** (esta) | Semana con el calendario del teléfono y choques de horario; pantallas para tablet; `Nido.Api` como intermediario de Gemini. |
+| 4 | Sincronización con Supabase, autenticación y RLS; aviso al salir del trabajo; widgets. |

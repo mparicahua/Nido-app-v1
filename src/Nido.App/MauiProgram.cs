@@ -13,6 +13,7 @@ using Nido.Core.UseCases.Reminders;
 using Nido.Core.UseCases.Settings;
 using Nido.Core.UseCases.Tasks;
 using Nido.Core.UseCases.Voice;
+using Nido.Core.UseCases.Week;
 using Nido.Infrastructure;
 using Nido.Infrastructure.Persistence;
 using SkiaSharp.Views.Maui.Controls.Hosting;
@@ -76,6 +77,8 @@ public static class MauiProgram
         services.AddTransient<SyncRemindersUseCase>();
         services.AddTransient<MorningSummaryUseCase>();
         services.AddTransient<CaptureTasksUseCase>();
+        services.AddTransient<GetWeekAgendaUseCase>();
+        services.AddTransient<RescheduleTaskUseCase>();
 
         // Entiende con Gemini (IUtteranceInterpreter, en Infrastructure) o con reglas locales si no hay clave.
         services.AddSingleton<ConversationMemory>();
@@ -115,6 +118,14 @@ public static class MauiProgram
         services.AddSingleton<IMorningSummaryScheduler, NoMorningSummaryScheduler>();
 #endif
 
+        // Calendario del teléfono, solo lectura.
+        services.AddSingleton<CalendarAccess>();
+#if ANDROID
+        services.AddSingleton<ICalendarReader, Nido.App.Calendar.AndroidCalendarReader>();
+#else
+        services.AddSingleton<ICalendarReader, NoCalendarReader>();
+#endif
+
         services.AddTransient<TodayViewModel>();
         services.AddTransient<TalkViewModel>();
         services.AddTransient<ListsViewModel>();
@@ -123,6 +134,7 @@ public static class MauiProgram
         services.AddTransient<SettingsViewModel>();
         services.AddTransient<ConfirmTasksViewModel>();
         services.AddTransient<CaptureViewModel>();
+        services.AddTransient<WeekViewModel>();
 
         services.AddTransient<TodayPage>();
         services.AddTransient<TalkPage>();
@@ -132,6 +144,7 @@ public static class MauiProgram
         services.AddTransient<SettingsPage>();
         services.AddTransient<ConfirmTasksPage>();
         services.AddTransient<CapturePage>();
+        services.AddTransient<WeekPage>();
         return services;
     }
 }

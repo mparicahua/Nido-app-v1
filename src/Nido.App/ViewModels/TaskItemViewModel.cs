@@ -42,8 +42,8 @@ public sealed class TaskGroup(string title, IEnumerable<TaskItemViewModel> items
     public string Title { get; } = title;
 }
 
-/// <summary>Día de la tira semanal de "Hoy".</summary>
-public sealed record WeekDayViewModel(string Letter, string Number, bool IsToday, bool HasTasks)
+/// <summary>Día de la tira semanal de "Hoy". Al tocarlo se abre la Semana en ese día.</summary>
+public sealed record WeekDayViewModel(string Letter, string Number, bool IsToday, bool HasTasks, System.Windows.Input.ICommand OpenCommand)
 {
     public bool IsOtherDay => !IsToday;
 }

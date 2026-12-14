@@ -8,6 +8,9 @@ public interface INavigationService
 {
     Task GoToListAsync(Guid listId);
 
+    /// <summary>Abre la Semana que contiene <paramref name="date"/>, con ese día elegido.</summary>
+    Task GoToWeekAsync(DateOnly date);
+
     /// <summary>Abre una de las pantallas principales (<see cref="AppRoutes"/>).</summary>
     Task GoToTabAsync(string route);
 
@@ -41,6 +44,9 @@ public sealed class ShellNavigationService : INavigationService
 
     public Task GoToListAsync(Guid listId) =>
         Shell.Current.GoToAsync(AppRoutes.ListDetail, new ShellNavigationQueryParameters { ["id"] = listId });
+
+    public Task GoToWeekAsync(DateOnly date) =>
+        Shell.Current.GoToAsync(AppRoutes.Week, new ShellNavigationQueryParameters { ["date"] = date });
 
     public Task GoToTabAsync(string route) => Shell.Current.GoToAsync($"//{route}");
 
