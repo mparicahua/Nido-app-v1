@@ -1,0 +1,373 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+    Semana: tira de lunes a domingo, aviso de choques con el calendario y el día elegido.
+    Diseño: docs/diseno/1b · Semana (con tu calendario).png
+-->
+<ContentPage
+    x:Class="Nido.App.Views.WeekPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:vm="clr-namespace:Nido.App.ViewModels"
+    Title="Semana"
+    x:DataType="vm:WeekViewModel">
+
+    <CollectionView ItemsSource="{Binding Rows}" SelectionMode="None">
+
+        <CollectionView.Header>
+            <VerticalStackLayout Padding="20,20,20,8" Spacing="16">
+
+                <!-- Volver, mes y año, semana anterior y siguiente -->
+                <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
+                    <Border
+                        BackgroundColor="{DynamicResource Surface}"
+                        HeightRequest="40"
+                        SemanticProperties.Description="Volver"
+                        Stroke="{DynamicResource Stroke}"
+                        StrokeShape="Ellipse"
+                        WidthRequest="40">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding BackCommand}" />
+                        </Border.GestureRecognizers>
+                        <Path
+                            Data="M15 5l-7 7 7 7"
+                            HeightRequest="18"
+                            Style="{StaticResource StrokeIcon}"
+                            WidthRequest="18" />
+                    </Border>
+                    <Label
+                        Grid.Column="1"
+                        Margin="6,0,0,0"
+                        FontFamily="Serif"
+                        FontSize="32"
+                        VerticalOptions="Center">
+                        <Label.FormattedText>
+                            <FormattedString>
+                                <Span Text="{Binding MonthText}" TextColor="{DynamicResource TextPrimary}" />
+                                <Span Text=" " />
+                                <Span Text="{Binding YearText}" TextColor="{DynamicResource TextMuted}" />
+                            </FormattedString>
+                        </Label.FormattedText>
+                    </Label>
+                    <Border
+                        Grid.Column="2"
+                        BackgroundColor="{DynamicResource Surface}"
+                        HeightRequest="36"
+                        SemanticProperties.Description="Semana anterior"
+                        Stroke="{DynamicResource Stroke}"
+                        StrokeShape="Ellipse"
+                        VerticalOptions="Center"
+                        WidthRequest="36">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding PreviousWeekCommand}" />
+                        </Border.GestureRecognizers>
+                        <Path
+                            Data="M15 5l-7 7 7 7"
+                            HeightRequest="14"
+                            Style="{StaticResource StrokeIcon}"
+                            WidthRequest="14" />
+                    </Border>
+                    <Border
+                        Grid.Column="3"
+                        BackgroundColor="{DynamicResource Surface}"
+                        HeightRequest="36"
+                        SemanticProperties.Description="Semana siguiente"
+                        Stroke="{DynamicResource Stroke}"
+                        StrokeShape="Ellipse"
+                        VerticalOptions="Center"
+                        WidthRequest="36">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding NextWeekCommand}" />
+                        </Border.GestureRecognizers>
+                        <Path
+                            Data="M9 5l7 7-7 7"
+                            HeightRequest="14"
+                            Style="{StaticResource StrokeIcon}"
+                            WidthRequest="14" />
+                    </Border>
+                </Grid>
+
+                <!-- Lunes a domingo -->
+                <FlexLayout
+                    BindableLayout.ItemsSource="{Binding Days}"
+                    Direction="Row"
+                    JustifyContent="SpaceBetween">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="vm:WeekStripDayViewModel">
+                            <Grid HeightRequest="76" WidthRequest="44">
+                                <Border
+                                    BackgroundColor="Transparent"
+                                    SemanticProperties.Description="{Binding Number}"
+                                    Stroke="Transparent"
+                                    StrokeShape="RoundRectangle 18"
+                                    StrokeThickness="2">
+                                    <Border.GestureRecognizers>
+                                        <TapGestureRecognizer Command="{Binding SelectCommand}" />
+                                    </Border.GestureRecognizers>
+                                    <Border.Triggers>
+                                        <DataTrigger
+                                            Binding="{Binding IsToday}"
+                                            TargetType="Border"
+                                            Value="True">
+                                            <Setter Property="Stroke" Value="{StaticResource Orange}" />
+                                        </DataTrigger>
+                                        <DataTrigger
+                                            Binding="{Binding IsSelected}"
+                                            TargetType="Border"
+                                            Value="True">
+                                            <Setter Property="BackgroundColor" Value="{DynamicResource InverseBackground}" />
+                                            <Setter Property="Stroke" Value="{DynamicResource InverseBackground}" />
+                                        </DataTrigger>
+                                    </Border.Triggers>
+                                    <VerticalStackLayout
+                                        HorizontalOptions="Center"
+                                        Spacing="2"
+                                        VerticalOptions="Center">
+                                        <Label
+                                            FontFamily="HankenMedium"
+                                            FontSize="11"
+                                            HorizontalOptions="Center"
+                                            Text="{Binding Letter}"
+                                            TextColor="{DynamicResource TextMuted}">
+                                            <Label.Triggers>
+                                                <DataTrigger
+                                                    Binding="{Binding IsToday}"
+                                                    TargetType="Label"
+                                                    Value="True">
+                                                    <Setter Property="TextColor" Value="{DynamicResource AccentText}" />
+                                                </DataTrigger>
+                                                <DataTrigger
+                                                    Binding="{Binding IsSelected}"
+                                                    TargetType="Label"
+                                                    Value="True">
+                                                    <Setter Property="TextColor" Value="{DynamicResource InverseText}" />
+                                                </DataTrigger>
+                                            </Label.Triggers>
+                                        </Label>
+                                        <Label
+                                            FontFamily="HankenSemiBold"
+                                            FontSize="18"
+                                            HorizontalOptions="Center"
+                                            Text="{Binding Number}">
+                                            <Label.Triggers>
+                                                <DataTrigger
+                                                    Binding="{Binding IsSelected}"
+                                                    TargetType="Label"
+                                                    Value="True">
+                                                    <Setter Property="TextColor" Value="{DynamicResource InverseText}" />
+                                                </DataTrigger>
+                                            </Label.Triggers>
+                                        </Label>
+                                        <HorizontalStackLayout HorizontalOptions="Center" Spacing="3">
+                                            <Ellipse
+                                                Fill="{StaticResource Orange}"
+                                                HeightRequest="5"
+                                                IsVisible="{Binding HasTasks}"
+                                                WidthRequest="5" />
+                                            <Ellipse
+                                                Fill="{DynamicResource TextFaint}"
+                                                HeightRequest="5"
+                                                IsVisible="{Binding HasEvents}"
+                                                WidthRequest="5" />
+                                        </HorizontalStackLayout>
+                                    </VerticalStackLayout>
+                                </Border>
+                                <!-- Punto rojo: ese día hay un choque -->
+                                <Ellipse
+                                    Margin="0,-3,-3,0"
+                                    Fill="{StaticResource OrangeDeep}"
+                                    HeightRequest="10"
+                                    HorizontalOptions="End"
+                                    InputTransparent="True"
+                                    IsVisible="{Binding HasClash}"
+                                    VerticalOptions="Start"
+                                    WidthRequest="10" />
+                            </Grid>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </FlexLayout>
+
+                <!-- Calendario del teléfono -->
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                    <VerticalStackLayout Spacing="0" VerticalOptions="Center">
+                        <Label Style="{StaticResource BodyStrong}" Text="Ver mi calendario" />
+                        <Label Style="{StaticResource Caption}" Text="Los eventos del teléfono, solo para leer" />
+                    </VerticalStackLayout>
+                    <Switch
+                        Grid.Column="1"
+                        IsToggled="{Binding CalendarEnabled}"
+                        OnColor="{StaticResource Orange}"
+                        SemanticProperties.Description="Ver mi calendario"
+                        VerticalOptions="Center" />
+                </Grid>
+                <Label
+                    IsVisible="{Binding HasCalendarNote}"
+                    Style="{StaticResource Caption}"
+                    Text="{Binding CalendarNote}"
+                    TextColor="{StaticResource OrangeDeep}" />
+
+                <!-- Choque de horario -->
+                <Border IsVisible="{Binding HasClash}" Style="{StaticResource HeroCard}">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                        <Ellipse
+                            Fill="{StaticResource MiniOrbBrush}"
+                            HeightRequest="30"
+                            VerticalOptions="Start"
+                            WidthRequest="30" />
+                        <VerticalStackLayout Grid.Column="1" Spacing="14">
+                            <Label FontSize="16" LineHeight="1.2">
+                                <Label.FormattedText>
+                                    <FormattedString>
+                                        <Span Text="{Binding ClashLead}" TextColor="{DynamicResource HeroText}" />
+                                        <Span
+                                            FontFamily="HankenSemiBold"
+                                            Text="{Binding ClashTask}"
+                                            TextColor="{StaticResource OrangeSoft}" />
+                                        <Span Text="{Binding ClashTail}" TextColor="{DynamicResource HeroText}" />
+                                    </FormattedString>
+                                </Label.FormattedText>
+                            </Label>
+                            <HorizontalStackLayout Spacing="10">
+                                <Button
+                                    Command="{Binding MoveCommand}"
+                                    IsVisible="{Binding CanMove}"
+                                    Style="{StaticResource AccentButton}"
+                                    Text="{Binding MoveText}" />
+                                <Button
+                                    BackgroundColor="Transparent"
+                                    BorderColor="{DynamicResource HeroMuted}"
+                                    BorderWidth="1"
+                                    Command="{Binding KeepCommand}"
+                                    Text="Dejarlo así"
+                                    TextColor="{DynamicResource HeroText}" />
+                            </HorizontalStackLayout>
+                        </VerticalStackLayout>
+                    </Grid>
+                </Border>
+
+                <!-- Día elegido -->
+                <Grid Margin="0,6,0,0" ColumnDefinitions="*,Auto">
+                    <Label
+                        FontFamily="Serif"
+                        FontSize="30"
+                        Text="{Binding DayTitle}" />
+                    <Label
+                        Grid.Column="1"
+                        Style="{StaticResource Caption}"
+                        Text="{Binding DayCountText}"
+                        VerticalOptions="Center" />
+                </Grid>
+
+                <Label
+                    IsVisible="{Binding IsEmpty}"
+                    Style="{StaticResource Caption}"
+                    Text="{Binding EmptyText}" />
+            </VerticalStackLayout>
+        </CollectionView.Header>
+
+        <CollectionView.ItemTemplate>
+            <DataTemplate x:DataType="vm:AgendaRowViewModel">
+                <Grid
+                    Padding="20,5"
+                    ColumnDefinitions="52,*"
+                    ColumnSpacing="10">
+                    <Label
+                        Margin="0,12,0,0"
+                        FontSize="12"
+                        Text="{Binding TimeText}"
+                        TextColor="{DynamicResource TextFaint}"
+                        VerticalOptions="Start" />
+
+                    <!-- Tarea de Nido -->
+                    <Border
+                        Grid.Column="1"
+                        Padding="16,12"
+                        BackgroundColor="{Binding Background}"
+                        IsVisible="{Binding IsTask}"
+                        Stroke="{Binding Background}"
+                        StrokeShape="RoundRectangle 16"
+                        StrokeThickness="2">
+                        <Border.Triggers>
+                            <DataTrigger
+                                Binding="{Binding IsClash}"
+                                TargetType="Border"
+                                Value="True">
+                                <Setter Property="Stroke" Value="{StaticResource OrangeDeep}" />
+                            </DataTrigger>
+                        </Border.Triggers>
+                        <VerticalStackLayout Spacing="2">
+                            <Label
+                                FontFamily="HankenSemiBold"
+                                FontSize="15"
+                                Text="{Binding Title}"
+                                TextColor="{Binding Ink}" />
+                            <Label
+                                FontSize="12"
+                                IsVisible="{Binding HasDetail}"
+                                Text="{Binding Detail}"
+                                TextColor="{Binding Ink}" />
+                            <Label
+                                FontFamily="HankenSemiBold"
+                                FontSize="12"
+                                IsVisible="{Binding IsClash}"
+                                Text="{Binding ClashText}"
+                                TextColor="{StaticResource OrangeDeep}" />
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <!-- Evento del calendario: solo lectura -->
+                    <Border
+                        Grid.Column="1"
+                        Padding="16,12"
+                        BackgroundColor="{DynamicResource Surface}"
+                        IsVisible="{Binding IsEvent}"
+                        Stroke="{DynamicResource StrokeStrong}"
+                        StrokeDashArray="4,3"
+                        StrokeShape="RoundRectangle 16"
+                        StrokeThickness="1">
+                        <VerticalStackLayout Spacing="2">
+                            <Label
+                                FontFamily="HankenSemiBold"
+                                FontSize="15"
+                                Text="{Binding Title}"
+                                TextColor="{DynamicResource TextSecondary}" />
+                            <Label
+                                FontSize="12"
+                                Text="{Binding Detail}"
+                                TextColor="{DynamicResource TextMuted}" />
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <!-- Hueco libre sugerido: al tocarlo, mueve la tarea -->
+                    <Border
+                        Grid.Column="1"
+                        Padding="16,12"
+                        BackgroundColor="Transparent"
+                        IsVisible="{Binding IsSuggestion}"
+                        Stroke="{StaticResource OrangeDeep}"
+                        StrokeDashArray="4,3"
+                        StrokeShape="RoundRectangle 16"
+                        StrokeThickness="1">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding MoveCommand}" />
+                        </Border.GestureRecognizers>
+                        <Label
+                            FontFamily="HankenSemiBold"
+                            FontSize="14"
+                            TextColor="{DynamicResource AccentText}">
+                            <Label.FormattedText>
+                                <FormattedString>
+                                    <Span Text="+  " />
+                                    <Span Text="{Binding Title}" />
+                                </FormattedString>
+                            </Label.FormattedText>
+                        </Label>
+                    </Border>
+                </Grid>
+            </DataTemplate>
+        </CollectionView.ItemTemplate>
+
+        <CollectionView.Footer>
+            <BoxView HeightRequest="40" Color="Transparent" />
+        </CollectionView.Footer>
+    </CollectionView>
+</ContentPage>
