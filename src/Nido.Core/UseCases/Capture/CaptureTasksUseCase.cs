@@ -24,7 +24,7 @@ public enum CaptureStatus
 }
 
 /// <summary>Tareas encontradas, listas para que el usuario las revise y las agende.</summary>
-/// <param name="Detail">Por qué no se pudo leer la foto, si falló el servicio.</param>
+/// <param name="Detail">Por qué falló Gemini: no se pudo leer la foto, o el texto se leyó sin Gemini.</param>
 public sealed record CaptureResult(CaptureStatus Status, IReadOnlyList<ProposedTask> Items, string? Detail = null);
 
 /// <summary>
@@ -47,7 +47,7 @@ public sealed class CaptureTasksUseCase(
 
     /// <summary>
     /// Tareas de un texto (una lista pegada, una nota). Con Gemini se entiende entero; sin clave,
-    /// cada línea es una tarea y las reglas locales sacan la lista y la fecha que mencione.
+    /// cada línea es una tarea y las reglas locales sacan la lista, el día y la hora que mencione.
     /// </summary>
     public async Task<CaptureResult> FromTextAsync(string text, CancellationToken cancellationToken = default)
     {
@@ -65,12 +65,21 @@ public sealed class CaptureTasksUseCase(
         var (allLists, context) = await ContextAsync(cancellationToken);
 
         var result = await interpreter.InterpretAsync(trimmed, context, cancellationToken);
-        IReadOnlyList<InterpretedTask> found =
-            result is { Status: InterpretationStatus.Interpreted, Interpretation: { Intent: AssistantIntent.CreateTasks, Tasks.Count: > 0 } interpretation }
-                ? interpretation.Tasks
-                : ReadLines(trimmed, context);
+        if (result is { Status: InterpretationStatus.Interpreted, Interpretation: { Intent: AssistantIntent.CreateTasks, Tasks.Count: > 0 } interpretation })
+        {
+            return Build(interpretation.Tasks, allLists, context);
+        }
 
-        return Build(found, allLists, context);
+        // Sin Gemini se lee línea por línea. Si Gemini falló (y no es que falte la clave), se dice por qué,
+        // para que el usuario revise fechas y horas.
+        var built = Build(ReadLines(trimmed, context), allLists, context);
+        var detail = result.Status switch
+        {
+            InterpretationStatus.InvalidKey => "tu clave de Gemini no funcionó",
+            InterpretationStatus.Unavailable => result.Detail ?? "Gemini no respondió",
+            _ => null,
+        };
+        return built with { Detail = detail };
     }
 
     /// <summary>Tareas escritas en una foto. Necesita la clave de Gemini.</summary>
@@ -112,7 +121,7 @@ public sealed class CaptureTasksUseCase(
             }
             else
             {
-                tasks.Add(new InterpretedTask(line));
+                tasks.Add(RuleBasedInterpreter.ReadTask(line, context));
             }
         }
 

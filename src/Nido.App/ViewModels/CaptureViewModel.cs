@@ -303,7 +303,9 @@ public sealed partial class CaptureViewModel(
             _source = source;
             Message = result.Status switch
             {
-                CaptureStatus.Found => string.Empty,
+                CaptureStatus.Found => result.Detail is { } textDetail
+                    ? $"Las leí sin Gemini, así que revisa fechas y horas. Detalle: {textDetail}"
+                    : string.Empty,
                 CaptureStatus.NothingFound => "No encontré tareas ahí. Prueba con otra foto o escríbelas en Texto.",
                 CaptureStatus.NeedsLanguageModel => "Para leer fotos, Nido usa Gemini. Pega tu clave en Perfil (toca tu inicial en Hoy).",
                 CaptureStatus.InvalidKey => "Tu clave de Gemini no funcionó. Revísala en Perfil.",

@@ -147,4 +147,27 @@ public class CaptureTasksUseCaseTests
         Assert.Equal(CaptureStatus.NothingFound, result.Status);
         Assert.Empty(_interpreter.Received);
     }
+
+    [Fact]
+    public async Task SinClaveUnaLineaConDiaYHoraLosConserva()
+    {
+        var result = await _capture.FromTextAsync("pagar el agua el viernes a las 5");
+
+        var item = Assert.Single(result.Items);
+        Assert.Equal("Pagar el agua", item.Title);
+        Assert.Equal(TestClock.LocalAt(5, 17), item.DueAt);
+        Assert.Null(result.Detail);   // sin clave no es un fallo
+    }
+
+    [Fact]
+    public async Task SiGeminiFallaConTexto_LeeLasLineasYDiceElMotivo()
+    {
+        _interpreter.Next = InterpretationResult.Failed("Gemini no respondió en 15 s");
+
+        var result = await _capture.FromTextAsync("pagar el agua el viernes a las 5");
+
+        Assert.Equal(CaptureStatus.Found, result.Status);
+        Assert.Equal(TestClock.LocalAt(5, 17), Assert.Single(result.Items).DueAt);
+        Assert.Equal("Gemini no respondió en 15 s", result.Detail);
+    }
 }

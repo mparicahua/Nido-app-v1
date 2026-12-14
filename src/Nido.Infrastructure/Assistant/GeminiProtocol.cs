@@ -20,6 +20,10 @@ internal static class GeminiProtocol
 
     private static readonly CultureInfo Spanish = CultureInfo.GetCultureInfo("es");
 
+    /// <summary>Cómo leer una hora sin "de la mañana" ni "de la tarde" (igual que las reglas locales).</summary>
+    private const string HourRule =
+        "Una hora de 1 a 6 sin \"de la mañana\" ni \"am\" es de la tarde (\"a las 5\" es 17:00).";
+
     private static readonly Dictionary<string, AssistantIntent> Intents = new(StringComparer.Ordinal)
     {
         ["create_tasks"] = AssistantIntent.CreateTasks,
@@ -131,8 +135,10 @@ internal static class GeminiProtocol
               una compra ("Llamar al dentista", "Pan").
             - "list": solo si el usuario nombra una lista. Si se parece a una de estas, usa su nombre
               exacto: {lists}.
-            - "due_date" (AAAA-MM-DD) y "due_time" (HH:mm, 24 h): solo si se mencionan. Hoy es
+            - "due_date" (AAAA-MM-DD) y "due_time" (HH:mm, 24 h): siempre que la frase diga un día o
+              una hora ("pagar el agua el viernes a las 5" lleva los dos). Hoy es
               {today.ToString("dddd", Spanish)} {today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}.
+              Un día de la semana es el próximo que llega. {HourRule}
             - No inventes tareas ni datos que el usuario no dijo.
             {RecentConversation(context)}
             """;
@@ -259,6 +265,7 @@ internal static class GeminiProtocol
             - "due_date" (AAAA-MM-DD) y "due_time" (HH:mm, 24 h): solo si la nota los escribe. Hoy es
               {today.ToString("dddd", Spanish)} {today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)};
               una fecha sin año es la próxima vez que llega ese día. "Viernes" es el próximo viernes.
+              {HourRule}
             - Omite lo que no se pueda leer y lo tachado. No inventes tareas ni datos.
             """;
     }
@@ -290,15 +297,30 @@ internal static class GeminiProtocol
                 || candidates.GetArrayLength() == 0
                 || !candidates[0].TryGetProperty("content", out var content)
                 || !content.TryGetProperty("parts", out var parts)
-                || parts.ValueKind != JsonValueKind.Array
-                || parts.GetArrayLength() == 0
-                || !parts[0].TryGetProperty("text", out var text)
-                || text.ValueKind != JsonValueKind.String)
+                || parts.ValueKind != JsonValueKind.Array)
             {
                 return null;
             }
 
-            return ParseInterpretation(text.GetString()!);
+            // La respuesta puede venir en varias partes, y las de razonamiento ("thought") no son el JSON.
+            var text = string.Concat(parts.EnumerateArray()
+                .Where(p => p.ValueKind == JsonValueKind.Object
+                            && !(p.TryGetProperty("thought", out var thought) && thought.ValueKind == JsonValueKind.True)
+                            && p.TryGetProperty("text", out var t) && t.ValueKind == JsonValueKind.String)
+                .Select(p => p.GetProperty("text").GetString()));
+
+            text = text.Trim();
+            if (text.StartsWith("```", StringComparison.Ordinal))
+            {
+                // Por si el modelo envuelve el JSON en un bloque de código.
+                text = text.Trim('`').Trim();
+                if (text.StartsWith("json", StringComparison.OrdinalIgnoreCase))
+                {
+                    text = text[4..];
+                }
+            }
+
+            return text.Length == 0 ? null : ParseInterpretation(text);
         }
         catch (JsonException)
         {
