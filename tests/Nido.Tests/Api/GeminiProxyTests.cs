@@ -8,7 +8,7 @@ using Nido.Api;
 
 namespace Nido.Tests.Api;
 
-public class GeminiProxyTests
+public sealed class GeminiProxyTests : IDisposable
 {
     private const string Token = "token-de-prueba";
     private const string ServerKey = "clave-del-servidor";
@@ -16,6 +16,12 @@ public class GeminiProxyTests
 
     private readonly FakeGemini _gemini = new();
     private readonly NidoApiOptions _options = new() { AccessToken = Token, GeminiApiKey = ServerKey };
+
+    public void Dispose()
+    {
+        _gemini.Dispose();
+        GC.SuppressFinalize(this);
+    }
 
     [Fact]
     public async Task ConElTokenBueno_ReenviaConLaClaveDelServidor()
