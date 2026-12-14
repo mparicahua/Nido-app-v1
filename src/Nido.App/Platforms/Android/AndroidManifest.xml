@@ -11,11 +11,17 @@
     <!-- Fase 1: micrófono para hablar con Nido (se pide en tiempo de ejecución la primera vez). -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
+    <!-- Capturar: tomar la foto de una nota (se pide la primera vez). La galería no necesita permiso. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+
     <!-- Android 11+ oculta otras apps salvo que se declaren: necesitamos ver el servicio de
-         reconocimiento de voz y el motor de síntesis de voz instalados. -->
+         reconocimiento de voz, el motor de síntesis de voz y la cámara instalados. -->
     <queries>
         <intent>
             <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE" />
         </intent>
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />

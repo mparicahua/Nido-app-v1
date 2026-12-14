@@ -17,4 +17,11 @@ public partial class SettingsPage : ContentPage
         base.OnAppearing();
         await _viewModel.LoadAsync();
     }
+
+    /// <summary>Atrás del sistema vuelve a Hoy o Listas en vez de cerrar la app.</summary>
+    protected override bool OnBackButtonPressed()
+    {
+        _viewModel.BackCommand.Execute(null);
+        return true;
+    }
 }

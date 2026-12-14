@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <!--
-    Barra inferior de Nido: una píldora oscura con Hoy, Listas, el micrófono al centro, Nido (el chat)
-    y Perfil. Va encima del contenido, al pie de cada pantalla principal.
+    Barra inferior de Nido: una píldora oscura con Hoy, Listas, el micrófono al centro, Capturar y
+    Nido (el chat), como en el diseño. Va encima del contenido, al pie de cada pantalla principal.
 -->
 <ContentView
     x:Class="Nido.App.Controls.BottomNav"
@@ -67,8 +67,28 @@
                 </VerticalStackLayout>
 
                 <VerticalStackLayout
-                    x:Name="AssistantItem"
+                    x:Name="CaptureItem"
                     Grid.Column="3"
+                    SemanticProperties.Description="Capturar tareas de una foto o un texto"
+                    Spacing="4"
+                    VerticalOptions="Center">
+                    <VerticalStackLayout.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnCaptureTapped" />
+                    </VerticalStackLayout.GestureRecognizers>
+                    <Path
+                        x:Name="CaptureIcon"
+                        Data="M4 8h3l2 -3h6l2 3h3v11H4z M9 13a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"
+                        Style="{StaticResource StrokeIcon}" />
+                    <Label
+                        x:Name="CaptureLabel"
+                        FontSize="11"
+                        HorizontalOptions="Center"
+                        Text="Capturar" />
+                </VerticalStackLayout>
+
+                <VerticalStackLayout
+                    x:Name="AssistantItem"
+                    Grid.Column="4"
                     SemanticProperties.Description="Preguntarle a Nido"
                     Spacing="4"
                     VerticalOptions="Center">
@@ -84,26 +104,6 @@
                         FontSize="11"
                         HorizontalOptions="Center"
                         Text="Nido" />
-                </VerticalStackLayout>
-
-                <VerticalStackLayout
-                    x:Name="ProfileItem"
-                    Grid.Column="4"
-                    SemanticProperties.Description="Perfil y ajustes"
-                    Spacing="4"
-                    VerticalOptions="Center">
-                    <VerticalStackLayout.GestureRecognizers>
-                        <TapGestureRecognizer Tapped="OnProfileTapped" />
-                    </VerticalStackLayout.GestureRecognizers>
-                    <Path
-                        x:Name="ProfileIcon"
-                        Data="M8 8a4 4 0 1 0 8 0a4 4 0 1 0 -8 0 M4 21a8 8 0 0 1 16 0"
-                        Style="{StaticResource StrokeIcon}" />
-                    <Label
-                        x:Name="ProfileLabel"
-                        FontSize="11"
-                        HorizontalOptions="Center"
-                        Text="Perfil" />
                 </VerticalStackLayout>
             </Grid>
         </Border>

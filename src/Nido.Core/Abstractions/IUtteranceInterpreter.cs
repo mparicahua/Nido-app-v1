@@ -68,13 +68,20 @@ public enum InterpretationStatus
     Unavailable = 3,
 }
 
-public sealed record InterpretationResult(InterpretationStatus Status, UtteranceInterpretation? Interpretation = null)
+/// <param name="Detail">
+/// Por qué falló, en pocas palabras ("Gemini respondió 400: …"), para mostrarlo cuando no hay respaldo
+/// local (leer una foto). Nunca incluye la clave.
+/// </param>
+public sealed record InterpretationResult(InterpretationStatus Status, UtteranceInterpretation? Interpretation = null, string? Detail = null)
 {
     public static InterpretationResult NotConfigured { get; } = new(InterpretationStatus.NotConfigured);
 
     public static InterpretationResult InvalidKey { get; } = new(InterpretationStatus.InvalidKey);
 
     public static InterpretationResult Unavailable { get; } = new(InterpretationStatus.Unavailable);
+
+    /// <summary>El servicio no respondió bien, con el motivo.</summary>
+    public static InterpretationResult Failed(string detail) => new(InterpretationStatus.Unavailable, null, detail);
 
     public static InterpretationResult Interpreted(UtteranceInterpretation interpretation) =>
         new(InterpretationStatus.Interpreted, interpretation ?? throw new ArgumentNullException(nameof(interpretation)));

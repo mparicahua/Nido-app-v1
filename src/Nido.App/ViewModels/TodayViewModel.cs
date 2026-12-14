@@ -160,6 +160,10 @@ public sealed partial class TodayViewModel(
     [RelayCommand]
     private Task AskAsync() => navigation.GoToTabAsync(AppRoutes.Assistant);
 
+    /// <summary>La inicial del saludo abre Perfil, como en el diseño.</summary>
+    [RelayCommand]
+    private Task OpenProfileAsync() => navigation.GoToTabAsync(AppRoutes.Profile);
+
     /// <summary>Detiene la lectura si el usuario sale de la pantalla.</summary>
     public void StopSpeaking() => _speaking?.Cancel();
 

@@ -220,4 +220,64 @@ public class RuleBasedInterpreterTests
         Assert.Equal("leche", result.Query);
         Assert.Equal("Casa", Assert.Single(result.Tasks).ListName);
     }
+
+    [Fact]
+    public void UnaLineaConDiaYHora_SeLeeEntera()
+    {
+        var task = RuleBasedInterpreter.ReadTask("pagar el agua el viernes a las 5", Context);
+
+        Assert.Equal("Pagar el agua", task.Title);
+        Assert.Equal(new DateOnly(2026, 12, 18), task.DueDate);   // hoy es domingo 13
+        Assert.Equal(new TimeOnly(17, 0), task.DueTime);
+    }
+
+    [Theory]
+    [InlineData("llamar a Ana a las 8 de la mañana", 8, 0)]
+    [InlineData("llamar a Ana a las 5:30 pm", 17, 30)]
+    [InlineData("llamar a Ana a las 9", 9, 0)]
+    [InlineData("llamar a Ana a las 7 y media de la noche", 19, 30)]
+    [InlineData("llamar a Ana a la una", 13, 0)]
+    [InlineData("llamar a Ana a las 17:15", 17, 15)]
+    [InlineData("llamar a Ana a las 12 del mediodía", 12, 0)]
+    public void HorasDichasDeVariasFormas(string text, int hour, int minute)
+    {
+        var task = RuleBasedInterpreter.ReadTask(text, Context);
+
+        Assert.Equal("Llamar a Ana", task.Title);
+        Assert.Equal(new TimeOnly(hour, minute), task.DueTime);
+        Assert.Null(task.DueDate);
+    }
+
+    [Theory]
+    [InlineData("comprar flores el lunes", 14)]
+    [InlineData("comprar flores este sábado", 19)]
+    [InlineData("comprar flores para el próximo domingo", 20)]
+    [InlineData("comprar flores el 24 de diciembre", 24)]
+    public void DiasDeLaSemanaYFechas(string text, int day)
+    {
+        var task = RuleBasedInterpreter.ReadTask(text, Context);
+
+        Assert.Equal("Comprar flores", task.Title);
+        Assert.Equal(new DateOnly(2026, 12, day), task.DueDate);
+    }
+
+    [Fact]
+    public void ElNombreDeUnaTareaNoEsSuFecha()
+    {
+        var task = RuleBasedInterpreter.ReadTask("preparar la reunión del lunes", Context);
+
+        Assert.Equal("Preparar la reunión del lunes", task.Title);
+        Assert.Null(task.DueDate);
+    }
+
+    [Fact]
+    public void MañanaALasOcho_DiaYHora()
+    {
+        var result = Interpret("recuérdame llamar al banco mañana a las 8");
+
+        var task = Assert.Single(result.Tasks);
+        Assert.Equal("Llamar al banco", task.Title);
+        Assert.Equal(Today.AddDays(1), task.DueDate);
+        Assert.Equal(new TimeOnly(8, 0), task.DueTime);
+    }
 }

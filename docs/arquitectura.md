@@ -144,7 +144,7 @@ Los enums se guardan como `INTEGER` con valores explícitos en C# (nunca se reor
 | `due_at` | INTEGER NULL | Fecha límite. |
 | `status` | INTEGER | `0` pendiente · `1` hecha. |
 | `completed_at` | INTEGER NULL | Última vez que se marcó como hecha (estado actual). |
-| `source` | INTEGER | `0` manual · `1` voz · `2` asistente. |
+| `source` | INTEGER | `0` manual · `1` voz · `2` asistente · `3` foto. |
 
 Índices: `(list_id)` y `(status, due_at)` parciales sobre filas activas; `(updated_at)`; `(is_dirty)` parcial.
 
@@ -351,7 +351,7 @@ comparar) y entiende:
 | Frase | Intención |
 |---|---|
 | "agrega/añade/anota/pon pan, leche y huevos a compras" · "… a la lista del súper" | Varias tareas, con lista |
-| "tengo que / hay que / necesito / recuérdame llamar al dentista mañana" | Una tarea, con fecha (hoy, mañana, pasado mañana) |
+| "tengo que / hay que / necesito / recuérdame llamar al dentista mañana" | Una tarea, con día y hora (hoy, mañana, pasado mañana, "el viernes", "el 24 de diciembre", "a las 5", "a las 8 de la mañana"); de 1 a 6 sin "de la mañana" es de la tarde |
 | "ya compré aceite" · "pagué la luz" · "ya me tomé la pastilla" | Registrar lo hecho |
 | "¿ya compré aceite?" · "cuándo pagué la luz" | Pregunta al historial |
 | "recuerda que…" · "anota que…" | Guardar un recuerdo |
@@ -419,6 +419,19 @@ Cada tarea pendiente con fecha y hora en el futuro tiene un aviso del teléfono 
 - **Permisos**: `POST_NOTIFICATIONS` se pide una vez, la primera vez que hay un aviso que programar
   (Android 13+). `SCHEDULE_EXACT_ALARM` permite la hora exacta; sin él (Android 14+ puede negarlo),
   el aviso llega con unos minutos de margen. `RECEIVE_BOOT_COMPLETED` para reprogramar al reiniciar.
+
+### Capturar (texto o foto de una nota)
+
+- **Qué hace**: `CaptureTasksUseCase` (Core) saca tareas de un texto pegado o de la foto de una
+  nota, y no guarda nada. La pantalla muestra "Encontré N tareas"; el usuario desmarca o corrige y
+  las agenda con `ApplyTaskProposalUseCase` (`source = Manual` para texto, `Photo` para foto).
+- **Texto**: con Gemini si hay clave; si no, cada línea es una tarea (se quitan viñetas y números)
+  y las reglas locales reconocen listas, días y horas. Si Gemini falla con un texto, Capturar lo lee
+  sin Gemini y dice el motivo, para revisar fechas y horas.
+- **Foto**: `INoteReader`; en Android, `GeminiNoteReader` envía la imagen (máx. 4 MB, la app la
+  reduce a 1600 px) y Gemini devuelve las tareas con el mismo esquema. Sin clave no se puede leer
+  una foto. La foto no se guarda en el teléfono.
+- **Permisos**: `CAMERA` para tomar la foto; la galería no necesita permiso.
 
 ### Cómo responde a los problemas
 

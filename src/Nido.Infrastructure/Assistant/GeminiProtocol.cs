@@ -20,6 +20,10 @@ internal static class GeminiProtocol
 
     private static readonly CultureInfo Spanish = CultureInfo.GetCultureInfo("es");
 
+    /// <summary>Cómo leer una hora sin "de la mañana" ni "de la tarde" (igual que las reglas locales).</summary>
+    private const string HourRule =
+        "Una hora de 1 a 6 sin \"de la mañana\" ni \"am\" es de la tarde (\"a las 5\" es 17:00).";
+
     private static readonly Dictionary<string, AssistantIntent> Intents = new(StringComparer.Ordinal)
     {
         ["create_tasks"] = AssistantIntent.CreateTasks,
@@ -47,7 +51,11 @@ internal static class GeminiProtocol
     /// </param>
     public static JsonObject BuildRequest(string utterance, InterpretationContext context, bool limitThinking = true)
     {
-        var request = BuildRequestCore(utterance, context);
+        return WithThinking(BuildRequestCore(utterance, context), limitThinking);
+    }
+
+    private static JsonObject WithThinking(JsonObject request, bool limitThinking)
+    {
         if (limitThinking)
         {
             request["generationConfig"]!["thinkingConfig"] = new JsonObject { ["thinkingLevel"] = ThinkingLevel };
@@ -127,8 +135,10 @@ internal static class GeminiProtocol
               una compra ("Llamar al dentista", "Pan").
             - "list": solo si el usuario nombra una lista. Si se parece a una de estas, usa su nombre
               exacto: {lists}.
-            - "due_date" (AAAA-MM-DD) y "due_time" (HH:mm, 24 h): solo si se mencionan. Hoy es
+            - "due_date" (AAAA-MM-DD) y "due_time" (HH:mm, 24 h): siempre que la frase diga un día o
+              una hora ("pagar el agua el viernes a las 5" lleva los dos). Hoy es
               {today.ToString("dddd", Spanish)} {today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}.
+              Un día de la semana es el próximo que llega. {HourRule}
             - No inventes tareas ni datos que el usuario no dijo.
             {RecentConversation(context)}
             """;
@@ -167,22 +177,7 @@ internal static class GeminiProtocol
                 ["type"] = "STRING",
                 ["enum"] = new JsonArray([.. Intents.Keys.Select(k => JsonValue.Create(k))]),
             },
-            ["tasks"] = new JsonObject
-            {
-                ["type"] = "ARRAY",
-                ["items"] = new JsonObject
-                {
-                    ["type"] = "OBJECT",
-                    ["properties"] = new JsonObject
-                    {
-                        ["title"] = new JsonObject { ["type"] = "STRING" },
-                        ["list"] = new JsonObject { ["type"] = "STRING", ["nullable"] = true },
-                        ["due_date"] = new JsonObject { ["type"] = "STRING", ["nullable"] = true, ["description"] = "AAAA-MM-DD" },
-                        ["due_time"] = new JsonObject { ["type"] = "STRING", ["nullable"] = true, ["description"] = "HH:mm" },
-                    },
-                    ["required"] = new JsonArray("title"),
-                },
-            },
+            ["tasks"] = TasksSchema(),
             ["query"] = new JsonObject { ["type"] = "STRING", ["nullable"] = true },
             ["memory"] = new JsonObject { ["type"] = "STRING", ["nullable"] = true },
             ["list"] = new JsonObject { ["type"] = "STRING", ["nullable"] = true },
@@ -198,6 +193,99 @@ internal static class GeminiProtocol
         ["required"] = new JsonArray("intent", "tasks"),
     };
 
+    private static JsonObject TasksSchema() => new()
+    {
+        ["type"] = "ARRAY",
+        ["items"] = new JsonObject
+        {
+            ["type"] = "OBJECT",
+            ["properties"] = new JsonObject
+            {
+                ["title"] = new JsonObject { ["type"] = "STRING" },
+                ["list"] = new JsonObject { ["type"] = "STRING", ["nullable"] = true },
+                ["due_date"] = new JsonObject { ["type"] = "STRING", ["nullable"] = true, ["description"] = "AAAA-MM-DD" },
+                ["due_time"] = new JsonObject { ["type"] = "STRING", ["nullable"] = true, ["description"] = "HH:mm" },
+            },
+            ["required"] = new JsonArray("title"),
+        },
+    };
+
+    /// <summary>Petición para leer las tareas escritas en una foto (pantalla Capturar).</summary>
+    public static JsonObject BuildNoteRequest(NoteImage image, InterpretationContext context, bool limitThinking = true) =>
+        WithThinking(BuildNoteRequestCore(image, context), limitThinking);
+
+    private static JsonObject BuildNoteRequestCore(NoteImage image, InterpretationContext context) => new()
+    {
+        ["systemInstruction"] = new JsonObject
+        {
+            ["parts"] = new JsonArray(new JsonObject { ["text"] = NoteInstruction(context) }),
+        },
+        ["contents"] = new JsonArray(new JsonObject
+        {
+            ["role"] = "user",
+            ["parts"] = new JsonArray(
+                new JsonObject
+                {
+                    ["inlineData"] = new JsonObject
+                    {
+                        ["mimeType"] = image.MimeType,
+                        ["data"] = Convert.ToBase64String(image.Content.Span),
+                    },
+                },
+                new JsonObject { ["text"] = "Lee las tareas de esta nota." }),
+        }),
+        ["generationConfig"] = new JsonObject
+        {
+            ["temperature"] = 0,
+            ["responseMimeType"] = "application/json",
+            ["responseSchema"] = NoteResponseSchema(),
+        },
+    };
+
+    /// <summary>Instrucciones para leer una nota: una tarea por cosa escrita, sin inventar.</summary>
+    public static string NoteInstruction(InterpretationContext context)
+    {
+        var today = context.Today;
+        var lists = context.ListNames.Count == 0
+            ? "(no hay listas)"
+            : string.Join(", ", context.ListNames.Select(n => $"\"{n}\""));
+
+        return $"""
+            Eres el lector de notas de Nido, una app personal de tareas en español.
+            Recibes la foto de una nota escrita a mano o impresa, una lista o una pizarra, y devuelves
+            solo JSON según el esquema:
+
+            - intent: "create_tasks" si hay tareas o cosas por hacer o comprar escritas; "unknown" si
+              no hay texto legible o lo escrito no son tareas.
+            - tasks: un elemento por cada tarea escrita, en el orden de la nota.
+            - Títulos breves en español, con mayúscula inicial e incluyendo la acción ("Pagar el recibo
+              de luz", "Cita con el dentista"). Completa abreviaturas obvias ("p/" es "para").
+            - "list": solo si la tarea encaja claramente en una de estas listas; usa su nombre exacto:
+              {lists}.
+            - "due_date" (AAAA-MM-DD) y "due_time" (HH:mm, 24 h): solo si la nota los escribe. Hoy es
+              {today.ToString("dddd", Spanish)} {today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)};
+              una fecha sin año es la próxima vez que llega ese día. "Viernes" es el próximo viernes.
+              {HourRule}
+            - Omite lo que no se pueda leer y lo tachado. No inventes tareas ni datos.
+            """;
+    }
+
+    /// <summary>Esquema de la lectura de una nota: solo tareas.</summary>
+    public static JsonObject NoteResponseSchema() => new()
+    {
+        ["type"] = "OBJECT",
+        ["properties"] = new JsonObject
+        {
+            ["intent"] = new JsonObject
+            {
+                ["type"] = "STRING",
+                ["enum"] = new JsonArray("create_tasks", "unknown"),
+            },
+            ["tasks"] = TasksSchema(),
+        },
+        ["required"] = new JsonArray("intent", "tasks"),
+    };
+
     /// <summary>Extrae la interpretación de la respuesta de <c>generateContent</c>, o <c>null</c> si no es válida.</summary>
     public static UtteranceInterpretation? ParseResponse(string responseBody)
     {
@@ -209,15 +297,30 @@ internal static class GeminiProtocol
                 || candidates.GetArrayLength() == 0
                 || !candidates[0].TryGetProperty("content", out var content)
                 || !content.TryGetProperty("parts", out var parts)
-                || parts.ValueKind != JsonValueKind.Array
-                || parts.GetArrayLength() == 0
-                || !parts[0].TryGetProperty("text", out var text)
-                || text.ValueKind != JsonValueKind.String)
+                || parts.ValueKind != JsonValueKind.Array)
             {
                 return null;
             }
 
-            return ParseInterpretation(text.GetString()!);
+            // La respuesta puede venir en varias partes, y las de razonamiento ("thought") no son el JSON.
+            var text = string.Concat(parts.EnumerateArray()
+                .Where(p => p.ValueKind == JsonValueKind.Object
+                            && !(p.TryGetProperty("thought", out var thought) && thought.ValueKind == JsonValueKind.True)
+                            && p.TryGetProperty("text", out var t) && t.ValueKind == JsonValueKind.String)
+                .Select(p => p.GetProperty("text").GetString()));
+
+            text = text.Trim();
+            if (text.StartsWith("```", StringComparison.Ordinal))
+            {
+                // Por si el modelo envuelve el JSON en un bloque de código.
+                text = text.Trim('`').Trim();
+                if (text.StartsWith("json", StringComparison.OrdinalIgnoreCase))
+                {
+                    text = text[4..];
+                }
+            }
+
+            return text.Length == 0 ? null : ParseInterpretation(text);
         }
         catch (JsonException)
         {
@@ -279,6 +382,58 @@ internal static class GeminiProtocol
         catch (JsonException)
         {
             return null;
+        }
+    }
+
+    /// <summary>Mensaje de error de la API ("error.message"), recortado; o el inicio del cuerpo.</summary>
+    public static string ErrorMessage(string body)
+    {
+        const int MaxLength = 160;
+        string? message = null;
+        try
+        {
+            using var document = JsonDocument.Parse(body);
+            if (document.RootElement.ValueKind == JsonValueKind.Object
+                && document.RootElement.TryGetProperty("error", out var error)
+                && error.ValueKind == JsonValueKind.Object)
+            {
+                message = GetString(error, "message");
+            }
+        }
+        catch (JsonException)
+        {
+            // No era JSON: se muestra el inicio del cuerpo.
+        }
+
+        message = (message ?? body).ReplaceLineEndings(" ").Trim();
+        if (message.Length == 0)
+        {
+            return "sin detalle";
+        }
+
+        return message.Length <= MaxLength ? message : message[..MaxLength] + "…";
+    }
+
+    /// <summary>Por qué terminó la respuesta ("SAFETY", "MAX_TOKENS"…), o "sin candidatos".</summary>
+    public static string FinishReason(string body)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(body);
+            if (document.RootElement.ValueKind == JsonValueKind.Object
+                && document.RootElement.TryGetProperty("candidates", out var candidates)
+                && candidates.ValueKind == JsonValueKind.Array
+                && candidates.GetArrayLength() > 0
+                && candidates[0].ValueKind == JsonValueKind.Object)
+            {
+                return GetString(candidates[0], "finishReason") ?? "sin motivo";
+            }
+
+            return "sin candidatos";
+        }
+        catch (JsonException)
+        {
+            return "no era JSON";
         }
     }
 

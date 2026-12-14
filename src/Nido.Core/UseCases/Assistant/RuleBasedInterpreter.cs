@@ -77,6 +77,35 @@ public static class RuleBasedInterpreter
 
     private static readonly HashSet<string> ListPrepositions = new(StringComparer.Ordinal) { "a", "al", "en", "para" };
 
+    private static readonly Dictionary<string, DayOfWeek> Weekdays = new(StringComparer.Ordinal)
+    {
+        ["lunes"] = DayOfWeek.Monday,
+        ["martes"] = DayOfWeek.Tuesday,
+        ["miercoles"] = DayOfWeek.Wednesday,
+        ["jueves"] = DayOfWeek.Thursday,
+        ["viernes"] = DayOfWeek.Friday,
+        ["sabado"] = DayOfWeek.Saturday,
+        ["domingo"] = DayOfWeek.Sunday,
+    };
+
+    private static readonly Dictionary<string, int> Months = new(StringComparer.Ordinal)
+    {
+        ["enero"] = 1, ["febrero"] = 2, ["marzo"] = 3, ["abril"] = 4, ["mayo"] = 5, ["junio"] = 6, ["julio"] = 7,
+        ["agosto"] = 8, ["septiembre"] = 9, ["setiembre"] = 9, ["octubre"] = 10, ["noviembre"] = 11, ["diciembre"] = 12,
+    };
+
+    /// <summary>Palabras antes de un día: "para el próximo viernes", "este lunes", "al martes".</summary>
+    private static readonly HashSet<string> DayLeadWords = new(StringComparer.Ordinal)
+    {
+        "el", "este", "esta", "proximo", "proxima", "para", "al", "hasta",
+    };
+
+    private static readonly Dictionary<string, int> HourWords = new(StringComparer.Ordinal)
+    {
+        ["una"] = 1, ["uno"] = 1, ["dos"] = 2, ["tres"] = 3, ["cuatro"] = 4, ["cinco"] = 5, ["seis"] = 6,
+        ["siete"] = 7, ["ocho"] = 8, ["nueve"] = 9, ["diez"] = 10, ["once"] = 11, ["doce"] = 12,
+    };
+
     public static UtteranceInterpretation Interpret(string utterance, InterpretationContext context)
     {
         ArgumentNullException.ThrowIfNull(utterance);
@@ -162,15 +191,32 @@ public static class RuleBasedInterpreter
     internal static string Capitalize(string text) =>
         text.Length == 0 ? text : char.ToUpper(text[0], Spanish) + text[1..];
 
+    /// <summary>
+    /// Una línea como tarea, con el día y la hora que diga al final o al inicio:
+    /// "pagar el agua el viernes a las 5" → "Pagar el agua", el próximo viernes, 17:00.
+    /// </summary>
+    public static InterpretedTask ReadTask(string line, InterpretationContext context)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        ArgumentNullException.ThrowIfNull(context);
+
+        var words = SkipFillers(Tokenize(line));
+        var leadingDate = TakeLeadingDate(ref words, context.Today);
+        var (date, time) = TakeTrailingWhen(ref words, context.Today);
+        var title = Join(words);
+        return new InterpretedTask(Capitalize(title.Length == 0 ? line.Trim() : title), null, date ?? leadingDate, time);
+    }
+
     private static UtteranceInterpretation Tasks(List<Word> body, bool splitItems, DateOnly? leadingDate, InterpretationContext context)
     {
-        var dueDate = TakeTrailingDate(ref body, context.Today) ?? leadingDate;
+        var (dueDate, dueTime) = TakeTrailingWhen(ref body, context.Today);
+        dueDate ??= leadingDate;
         var listName = TakeListSuffix(ref body, context.ListNames);
 
         var items = splitItems ? SplitItems(body) : [StripLeadingArticles(body)];
         var tasks = items
             .Where(item => item.Count > 0)
-            .Select(item => new InterpretedTask(Capitalize(Join(item)), listName, dueDate))
+            .Select(item => new InterpretedTask(Capitalize(Join(item)), listName, dueDate, dueTime))
             .ToList();
 
         return tasks.Count == 0
@@ -461,6 +507,206 @@ public static class RuleBasedInterpreter
 
         words = words[..cut];
         return today.AddDays(offset);
+    }
+
+    /// <summary>
+    /// Quita del final el día y la hora, en cualquier orden: "… el viernes a las 5", "… a las 8 de la
+    /// mañana mañana", "… para el 20 de diciembre". Nunca deja la frase vacía.
+    /// </summary>
+    private static (DateOnly? Date, TimeOnly? Time) TakeTrailingWhen(ref List<Word> words, DateOnly today)
+    {
+        DateOnly? date = null;
+        TimeOnly? time = null;
+        for (var i = 0; i < 2; i++)
+        {
+            if (time is null && TakeTrailingTime(ref words) is { } foundTime)
+            {
+                time = foundTime;
+                continue;
+            }
+
+            if (date is null && (TakeTrailingDate(ref words, today) ?? TakeTrailingDay(ref words, today)) is { } foundDate)
+            {
+                date = foundDate;
+                continue;
+            }
+
+            break;
+        }
+
+        return (date, time);
+    }
+
+    /// <summary>"… a las 5", "… a las 5:30 pm", "… a las 8 y media de la noche", "… a la una".</summary>
+    private static TimeOnly? TakeTrailingTime(ref List<Word> words)
+    {
+        for (var start = words.Count - 2; start >= 1; start--)
+        {
+            if (words[start].Norm != "a" || words[start + 1].Norm is not ("las" or "la"))
+            {
+                continue;
+            }
+
+            if (ParseTime(words[(start + 2)..]) is { } time)
+            {
+                words = words[..start];
+                return time;
+            }
+        }
+
+        // "… 5pm" o "… 17:30" sin "a las".
+        if (words.Count > 1 && words[^1].Original.Any(char.IsAsciiDigit)
+            && (words[^1].Original.Contains(':', StringComparison.Ordinal) || words[^1].Norm.EndsWith("pm", StringComparison.Ordinal) || words[^1].Norm.EndsWith("am", StringComparison.Ordinal))
+            && ParseTime(words[^1..]) is { } bare)
+        {
+            words = words[..^1];
+            return bare;
+        }
+
+        return null;
+    }
+
+    /// <summary>Lee una hora que ocupa todas las palabras dadas, o <c>null</c>.</summary>
+    private static TimeOnly? ParseTime(List<Word> words)
+    {
+        if (words.Count == 0)
+        {
+            return null;
+        }
+
+        // "5", "5:30", "17:00", "5pm", "5:30pm", "cinco".
+        var first = new string([.. words[0].Original.Where(c => char.IsAsciiDigit(c) || c is ':' || char.IsAsciiLetter(c))]);
+        string? meridiem = null;
+        if (first.EndsWith("pm", StringComparison.OrdinalIgnoreCase) || first.EndsWith("am", StringComparison.OrdinalIgnoreCase))
+        {
+            meridiem = first.EndsWith("pm", StringComparison.OrdinalIgnoreCase) ? "pm" : "am";
+            first = first[..^2];
+        }
+
+        var hour = 0;
+        var minute = 0;
+        var parts = first.Split(':');
+        var isNumber = parts.Length is 1 or 2
+            && int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out hour)
+            && (parts.Length == 1 || (parts[1].Length == 2 && int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out minute)));
+        if (!isNumber)
+        {
+            if (meridiem is not null || !HourWords.TryGetValue(words[0].Norm, out hour))
+            {
+                return null;
+            }
+
+            minute = 0;
+        }
+
+        var rest = words[1..].Select(w => w.Norm).ToList();
+        if (rest.Count >= 2 && rest[0] == "y")
+        {
+            int? extra = rest[1] switch
+            {
+                "media" => 30,
+                "cuarto" => 15,
+                _ => int.TryParse(rest[1], NumberStyles.None, CultureInfo.InvariantCulture, out var m) && m < 60 ? m : null,
+            };
+            if (extra is null || minute != 0)
+            {
+                return null;
+            }
+
+            minute = extra.Value;
+            rest = rest[2..];
+        }
+
+        if (rest.Count >= 2 && rest[0] == "en" && rest[1] == "punto")
+        {
+            rest = rest[2..];
+        }
+
+        if (rest.Count == 1 && rest[0] is "am" or "pm" && meridiem is null)
+        {
+            meridiem = rest[0];
+            rest = [];
+        }
+        else if (rest.Count == 3 && rest[0] == "de" && rest[1] == "la" && rest[2] is "mañana" or "madrugada" or "tarde" or "noche")
+        {
+            meridiem = rest[2] is "mañana" or "madrugada" ? "am" : rest[2] == "noche" ? "noche" : "pm";
+            rest = [];
+        }
+        else if (rest.Count == 2 && rest[0] == "del" && rest[1] == "mediodia")
+        {
+            meridiem = "pm";
+            rest = [];
+        }
+
+        if (rest.Count > 0 || hour > 23 || minute > 59)
+        {
+            return null;
+        }
+
+        hour = meridiem switch
+        {
+            "am" => hour == 12 ? 0 : hour,
+            "noche" when hour == 12 => 0,
+            "pm" or "noche" when hour < 12 => hour + 12,
+            // Sin "de la mañana" ni "pm", de 1 a 6 se entiende por la tarde: "pagar el agua a las 5".
+            null when hour is >= 1 and <= 6 => hour + 12,
+            _ => hour,
+        };
+
+        return hour > 23 ? null : new TimeOnly(hour, minute);
+    }
+
+    /// <summary>"… el viernes", "… este lunes", "… el próximo martes", "… para el 20 de diciembre".</summary>
+    private static DateOnly? TakeTrailingDay(ref List<Word> words, DateOnly today)
+    {
+        int cut;
+        DateOnly date;
+        if (words.Count > 0 && Weekdays.TryGetValue(words[^1].Norm, out var weekday))
+        {
+            var ahead = ((int)weekday - (int)today.DayOfWeek + 7) % 7;
+            date = today.AddDays(ahead == 0 ? 7 : ahead);
+            cut = words.Count - 1;
+        }
+        else if (words.Count >= 3
+                 && Months.TryGetValue(words[^1].Norm, out var month)
+                 && words[^2].Norm == "de"
+                 && int.TryParse(words[^3].Norm, NumberStyles.None, CultureInfo.InvariantCulture, out var day)
+                 && day >= 1 && day <= DateTime.DaysInMonth(today.Year, month))
+        {
+            date = new DateOnly(today.Year, month, day);
+            if (date < today)
+            {
+                date = date.AddYears(1);
+            }
+
+            cut = words.Count - 3;
+        }
+        else
+        {
+            return null;
+        }
+
+        // "la reunión del lunes" es el nombre de la tarea, no su fecha.
+        if (cut > 0 && words[cut - 1].Norm is "del" or "de")
+        {
+            return null;
+        }
+
+        var lead = 0;
+        while (lead < 3 && cut - lead - 1 >= 0 && DayLeadWords.Contains(words[cut - lead - 1].Norm))
+        {
+            lead++;
+        }
+
+        // "el" solo se quita si va pegado al día; nunca se deja la frase vacía.
+        cut -= lead;
+        if (cut <= 0)
+        {
+            return null;
+        }
+
+        words = words[..cut];
+        return date;
     }
 
     private static bool TryStrip(List<Word> words, string[][] prefixes, out List<Word> rest)

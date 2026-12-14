@@ -1,17 +1,33 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<!-- Perfil: el día en números, apariencia, asistente (clave de Gemini) y privacidad. -->
+<!-- Perfil: el día en números, apariencia, asistente (clave de Gemini) y privacidad. Se abre desde la inicial en Hoy. -->
 <ContentPage
     x:Class="Nido.App.Views.SettingsPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-    xmlns:controls="clr-namespace:Nido.App.Controls"
     xmlns:vm="clr-namespace:Nido.App.ViewModels"
     Title="Perfil"
     x:DataType="vm:SettingsViewModel">
 
     <Grid>
         <ScrollView>
-            <VerticalStackLayout Padding="20,28,20,130" Spacing="14">
+            <VerticalStackLayout Padding="20,12,20,40" Spacing="14">
+
+                <!-- Volver y título, como en el diseño -->
+                <Grid ColumnDefinitions="44,*,44" HeightRequest="44">
+                    <Grid SemanticProperties.Description="Volver">
+                        <Grid.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding BackCommand}" />
+                        </Grid.GestureRecognizers>
+                        <Path Data="M15 5l-7 7l7 7" Style="{StaticResource StrokeIcon}" />
+                    </Grid>
+                    <Label
+                        Grid.Column="1"
+                        FontFamily="HankenSemiBold"
+                        FontSize="16"
+                        HorizontalOptions="Center"
+                        Text="Perfil"
+                        VerticalOptions="Center" />
+                </Grid>
 
                 <!-- Encabezado -->
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
@@ -245,12 +261,12 @@
                     <VerticalStackLayout Spacing="8">
                         <Label Style="{StaticResource Caption}" Text="• La clave que pegas se guarda cifrada en este teléfono (Android Keystore), no se incluye en respaldos y tiene prioridad sobre la que trae la app. Al borrarla se vuelve a usar la de la app, si hay." />
                         <Label Style="{StaticResource Caption}" Text="• Con Gemini activo, cada frase que dices o escribes a Nido se envía a Google para interpretarla, junto con los nombres de tus listas y la fecha de hoy. Tus tareas e historial no salen del teléfono." />
+                        <Label Style="{StaticResource Caption}" Text="• Las fotos que tomas o eliges en Capturar se envían a Gemini para leer las tareas escritas. No se guardan en el teléfono." />
                         <Label Style="{StaticResource Caption}" Text="• Si Gemini no responde (sin conexión o sin cuota), Nido usa las reglas locales." />
                     </VerticalStackLayout>
                 </Border>
             </VerticalStackLayout>
         </ScrollView>
 
-        <controls:BottomNav Current="profile" />
     </Grid>
 </ContentPage>

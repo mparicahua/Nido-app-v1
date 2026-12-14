@@ -253,6 +253,29 @@ public class GeminiUtteranceInterpreterTests
         Assert.Equal(3, handler.Calls);
         Assert.Null(JsonNode.Parse(handler.LastBody!)!["generationConfig"]!["thinkingConfig"]);
     }
+    [Fact]
+    public async Task IgnoresThoughtParts_AndJoinsTheText()
+    {
+        var body = new JsonObject
+        {
+            ["candidates"] = new JsonArray(new JsonObject
+            {
+                ["content"] = new JsonObject
+                {
+                    ["parts"] = new JsonArray(
+                        new JsonObject { ["text"] = "Pensando en la fecha…", ["thought"] = true },
+                        new JsonObject { ["text"] = "{\"intent\":\"create_tasks\",\"tasks\":[{\"title\":\"Pagar el agua\"," },
+                        new JsonObject { ["text"] = "\"due_date\":\"2026-12-18\",\"due_time\":\"17:00\"}]}" }),
+                },
+            }),
+        }.ToJsonString();
+
+        var result = await Create(StubHttpHandler.Returning(HttpStatusCode.OK, body)).InterpretAsync("pagar el agua el viernes a las 5", Context);
+
+        Assert.Equal(InterpretationStatus.Interpreted, result.Status);
+        Assert.Equal(new InterpretedTask("Pagar el agua", null, new DateOnly(2026, 12, 18), new TimeOnly(17, 0)), Assert.Single(result.Interpretation!.Tasks));
+    }
+
 }
 
 public class GeminiProtocolTests
@@ -368,5 +391,13 @@ public class GeminiProtocolTests
         Assert.Contains("Conversación reciente", instruction, StringComparison.Ordinal);
         Assert.Contains("Usuario: Agrega pan a compras", instruction, StringComparison.Ordinal);
         Assert.DoesNotContain("Conversación reciente", GeminiProtocol.SystemInstruction(context with { RecentTurns = [] }), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ThePromptAsksForDayAndTime()
+    {
+        var prompt = GeminiProtocol.SystemInstruction(new InterpretationContext(TestClock.DefaultNow, TestClock.Zone, []));
+
+        Assert.Contains("\"a las 5\" es 17:00", prompt, StringComparison.Ordinal);
     }
 }

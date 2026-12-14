@@ -37,12 +37,20 @@ public static class DependencyInjection
         services.AddSingleton(geminiOptions);
 
         // Un único HttpClient para toda la vida de la app (reutiliza conexiones). El tiempo límite
-        // lo controla el intérprete por petición.
+        // lo controla cada petición.
+        var http = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
         services.AddSingleton<IUtteranceInterpreter>(provider => new GeminiUtteranceInterpreter(
-            new HttpClient { Timeout = Timeout.InfiniteTimeSpan },
+            http,
             provider.GetRequiredService<IApiKeyStore>(),
             provider.GetRequiredService<GeminiOptions>(),
             provider.GetService<ILogger<GeminiUtteranceInterpreter>>() ?? NullLogger<GeminiUtteranceInterpreter>.Instance));
+
+        // Capturar desde una foto: Gemini lee la nota (solo cuando el usuario toma o elige una foto).
+        services.AddSingleton<INoteReader>(provider => new GeminiNoteReader(
+            http,
+            provider.GetRequiredService<IApiKeyStore>(),
+            provider.GetRequiredService<GeminiOptions>(),
+            provider.GetService<ILogger<GeminiNoteReader>>() ?? NullLogger<GeminiNoteReader>.Instance));
 
         services.AddSingleton<DemoDataSeeder>();
         return services;

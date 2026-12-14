@@ -1,0 +1,434 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Capturar: Nido lee tareas de un texto o de la foto de una nota; el usuario las revisa y las agenda. -->
+<ContentPage
+    x:Class="Nido.App.Views.CapturePage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:vm="clr-namespace:Nido.App.ViewModels"
+    Title="Capturar"
+    x:DataType="vm:CaptureViewModel">
+
+    <Grid RowDefinitions="Auto,Auto,*,Auto">
+
+        <!-- Encabezado: cerrar y título -->
+        <Grid Padding="12,18,20,6" ColumnDefinitions="44,*,44">
+            <Border
+                HeightRequest="44"
+                SemanticProperties.Description="Cerrar"
+                StrokeThickness="0"
+                WidthRequest="44">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Command="{Binding CloseCommand}" />
+                </Border.GestureRecognizers>
+                <Path Data="M6 6l12 12 M18 6L6 18" Style="{StaticResource StrokeIcon}" />
+            </Border>
+            <Label
+                Grid.Column="1"
+                FontFamily="Serif"
+                FontSize="30"
+                HorizontalOptions="Center"
+                Text="Captura"
+                VerticalOptions="Center" />
+        </Grid>
+
+        <!-- Pestañas: Voz abre la pantalla de hablar; Texto y Foto cambian el modo -->
+        <Border
+            Grid.Row="1"
+            Margin="16,8,16,10"
+            Padding="4"
+            BackgroundColor="{DynamicResource Stroke}"
+            StrokeShape="RoundRectangle 26"
+            StrokeThickness="0">
+            <Grid ColumnDefinitions="*,*,*" HeightRequest="60">
+                <VerticalStackLayout
+                    HorizontalOptions="Center"
+                    SemanticProperties.Description="Voz"
+                    Spacing="2"
+                    VerticalOptions="Center">
+                    <VerticalStackLayout.GestureRecognizers>
+                        <TapGestureRecognizer Command="{Binding ShowVoiceCommand}" />
+                    </VerticalStackLayout.GestureRecognizers>
+                    <Path
+                        Data="M12 3a3 3 0 0 0 -3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0 -3 -3z M5 11a7 7 0 0 0 14 0 M12 18v3"
+                        HeightRequest="20"
+                        Stroke="{DynamicResource TextMuted}"
+                        Style="{StaticResource StrokeIcon}"
+                        WidthRequest="20" />
+                    <Label
+                        FontFamily="HankenMedium"
+                        FontSize="14"
+                        HorizontalOptions="Center"
+                        Text="Voz"
+                        TextColor="{DynamicResource TextMuted}" />
+                </VerticalStackLayout>
+
+                <Border
+                    Grid.Column="1"
+                    StrokeShape="RoundRectangle 22"
+                    StrokeThickness="0">
+                    <Border.Triggers>
+                        <DataTrigger
+                            Binding="{Binding IsTextMode}"
+                            TargetType="Border"
+                            Value="True">
+                            <Setter Property="BackgroundColor" Value="{DynamicResource InverseBackground}" />
+                        </DataTrigger>
+                    </Border.Triggers>
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Command="{Binding ShowTextCommand}" />
+                    </Border.GestureRecognizers>
+                    <VerticalStackLayout
+                        HorizontalOptions="Center"
+                        SemanticProperties.Description="Texto"
+                        Spacing="2"
+                        VerticalOptions="Center">
+                        <Path
+                            Data="M5 7h14 M5 12h14 M5 17h9"
+                            HeightRequest="20"
+                            Stroke="{DynamicResource TextMuted}"
+                            Style="{StaticResource StrokeIcon}"
+                            WidthRequest="20">
+                            <Path.Triggers>
+                                <DataTrigger
+                                    Binding="{Binding IsTextMode}"
+                                    TargetType="Path"
+                                    Value="True">
+                                    <Setter Property="Stroke" Value="{DynamicResource InverseText}" />
+                                </DataTrigger>
+                            </Path.Triggers>
+                        </Path>
+                        <Label
+                            FontFamily="HankenMedium"
+                            FontSize="14"
+                            HorizontalOptions="Center"
+                            Text="Texto"
+                            TextColor="{DynamicResource TextMuted}">
+                            <Label.Triggers>
+                                <DataTrigger
+                                    Binding="{Binding IsTextMode}"
+                                    TargetType="Label"
+                                    Value="True">
+                                    <Setter Property="TextColor" Value="{DynamicResource InverseText}" />
+                                </DataTrigger>
+                            </Label.Triggers>
+                        </Label>
+                    </VerticalStackLayout>
+                </Border>
+
+                <Border
+                    Grid.Column="2"
+                    StrokeShape="RoundRectangle 22"
+                    StrokeThickness="0">
+                    <Border.Triggers>
+                        <DataTrigger
+                            Binding="{Binding IsPhotoMode}"
+                            TargetType="Border"
+                            Value="True">
+                            <Setter Property="BackgroundColor" Value="{DynamicResource InverseBackground}" />
+                        </DataTrigger>
+                    </Border.Triggers>
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Command="{Binding ShowPhotoCommand}" />
+                    </Border.GestureRecognizers>
+                    <VerticalStackLayout
+                        HorizontalOptions="Center"
+                        SemanticProperties.Description="Foto"
+                        Spacing="2"
+                        VerticalOptions="Center">
+                        <Path
+                            Data="M4 8h3l2 -3h6l2 3h3v11H4z M9 13a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"
+                            HeightRequest="20"
+                            Stroke="{DynamicResource TextMuted}"
+                            Style="{StaticResource StrokeIcon}"
+                            WidthRequest="20">
+                            <Path.Triggers>
+                                <DataTrigger
+                                    Binding="{Binding IsPhotoMode}"
+                                    TargetType="Path"
+                                    Value="True">
+                                    <Setter Property="Stroke" Value="{DynamicResource InverseText}" />
+                                </DataTrigger>
+                            </Path.Triggers>
+                        </Path>
+                        <Label
+                            FontFamily="HankenMedium"
+                            FontSize="14"
+                            HorizontalOptions="Center"
+                            Text="Foto"
+                            TextColor="{DynamicResource TextMuted}">
+                            <Label.Triggers>
+                                <DataTrigger
+                                    Binding="{Binding IsPhotoMode}"
+                                    TargetType="Label"
+                                    Value="True">
+                                    <Setter Property="TextColor" Value="{DynamicResource InverseText}" />
+                                </DataTrigger>
+                            </Label.Triggers>
+                        </Label>
+                    </VerticalStackLayout>
+                </Border>
+            </Grid>
+        </Border>
+
+        <ScrollView Grid.Row="2">
+            <VerticalStackLayout Padding="16,4,16,16" Spacing="12">
+
+                <!-- Foto: vista previa y botones de cámara y galería -->
+                <Border
+                    BackgroundColor="{DynamicResource HeroBackground}"
+                    HeightRequest="260"
+                    IsVisible="{Binding IsPhotoMode}"
+                    StrokeShape="RoundRectangle 32"
+                    StrokeThickness="0">
+                    <Grid>
+                        <Image
+                            Aspect="AspectFit"
+                            IsVisible="{Binding HasPhoto}"
+                            Source="{Binding Photo}" />
+                        <Label
+                            Margin="24,0"
+                            HorizontalOptions="Center"
+                            HorizontalTextAlignment="Center"
+                            IsVisible="{Binding HasNoPhoto}"
+                            Text="Tu nota aparecerá aquí"
+                            TextColor="{DynamicResource HeroMuted}"
+                            VerticalOptions="Center" />
+
+                        <!-- "Leyendo tu nota" mientras Gemini la lee -->
+                        <Border
+                            Margin="14"
+                            Padding="12,6"
+                            BackgroundColor="#CC1D1A22"
+                            HorizontalOptions="Start"
+                            IsVisible="{Binding IsReading}"
+                            StrokeShape="RoundRectangle 16"
+                            StrokeThickness="0"
+                            VerticalOptions="Start">
+                            <HorizontalStackLayout Spacing="8">
+                                <Ellipse
+                                    Fill="#8BD17C"
+                                    HeightRequest="8"
+                                    VerticalOptions="Center"
+                                    WidthRequest="8" />
+                                <Label
+                                    FontFamily="HankenMedium"
+                                    FontSize="14"
+                                    Text="Leyendo tu nota"
+                                    TextColor="#F3EEE5" />
+                            </HorizontalStackLayout>
+                        </Border>
+
+                        <HorizontalStackLayout
+                            Margin="14"
+                            HorizontalOptions="End"
+                            Spacing="10"
+                            VerticalOptions="End">
+                            <Border
+                                BackgroundColor="#E6DED1"
+                                HeightRequest="56"
+                                SemanticProperties.Description="Elegir de la galería"
+                                StrokeShape="Ellipse"
+                                StrokeThickness="0"
+                                WidthRequest="56">
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Command="{Binding PickPhotoCommand}" />
+                                </Border.GestureRecognizers>
+                                <Path
+                                    Data="M4 5h16v14H4z M4 16l5 -5 4 4 3 -3 4 4 M15.5 9.5a1 1 0 1 0 0.01 0"
+                                    HeightRequest="22"
+                                    Stroke="#1D1A22"
+                                    Style="{StaticResource StrokeIcon}"
+                                    WidthRequest="22" />
+                            </Border>
+                            <Border
+                                BackgroundColor="#E6DED1"
+                                HeightRequest="56"
+                                SemanticProperties.Description="Tomar una foto"
+                                StrokeShape="Ellipse"
+                                StrokeThickness="0"
+                                WidthRequest="56">
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Command="{Binding TakePhotoCommand}" />
+                                </Border.GestureRecognizers>
+                                <Path
+                                    Data="M4 8h3l2 -3h6l2 3h3v11H4z M9 13a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"
+                                    HeightRequest="22"
+                                    Stroke="#1D1A22"
+                                    Style="{StaticResource StrokeIcon}"
+                                    WidthRequest="22" />
+                            </Border>
+                        </HorizontalStackLayout>
+                    </Grid>
+                </Border>
+
+                <!-- Texto: escribir o pegar pendientes -->
+                <VerticalStackLayout IsVisible="{Binding IsTextMode}" Spacing="10">
+                    <Border
+                        Padding="14,6"
+                        Style="{StaticResource Card}">
+                        <Editor
+                            AutoSize="TextChanges"
+                            MaxLength="2000"
+                            MinimumHeightRequest="140"
+                            Placeholder="pagar la luz el viernes&#10;dentista el 12 a las 10&#10;regalo para Ana"
+                            Text="{Binding Draft}" />
+                    </Border>
+                    <Button
+                        Command="{Binding ReadTextCommand}"
+                        CornerRadius="24"
+                        HeightRequest="48"
+                        Style="{StaticResource GhostButton}"
+                        Text="Buscar tareas" />
+                </VerticalStackLayout>
+
+                <ActivityIndicator
+                    HeightRequest="28"
+                    IsRunning="{Binding IsReading}"
+                    IsVisible="{Binding IsReading}"
+                    Color="{StaticResource Orange}" />
+
+                <Label
+                    HorizontalTextAlignment="Center"
+                    IsVisible="{Binding HasMessage}"
+                    Style="{StaticResource Caption}"
+                    Text="{Binding Message}" />
+
+                <!-- "Encontré 3 tareas" -->
+                <Grid
+                    ColumnDefinitions="*,Auto"
+                    IsVisible="{Binding HasItems}">
+                    <Label FontFamily="Serif" FontSize="30">
+                        <Label.FormattedText>
+                            <FormattedString>
+                                <Span Text="Encontré " />
+                                <Span
+                                    FontAttributes="Italic"
+                                    Text="{Binding FoundCount}"
+                                    TextColor="{DynamicResource AccentText}" />
+                            </FormattedString>
+                        </Label.FormattedText>
+                    </Label>
+                    <Label
+                        Grid.Column="1"
+                        Style="{StaticResource Caption}"
+                        Text="Toca para editar"
+                        VerticalOptions="Center" />
+                </Grid>
+
+                <VerticalStackLayout BindableLayout.ItemsSource="{Binding Items}" Spacing="10">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="vm:CapturedTaskViewModel">
+                            <Border Padding="12,8,16,10" Style="{StaticResource Card}">
+                                <Grid ColumnDefinitions="48,*" ColumnSpacing="4">
+                                    <!-- Agendar o no esta tarea -->
+                                    <Grid
+                                        HeightRequest="44"
+                                        SemanticProperties.Description="Incluir"
+                                        VerticalOptions="Center"
+                                        WidthRequest="44">
+                                        <Grid.GestureRecognizers>
+                                            <TapGestureRecognizer Command="{Binding ToggleSelectedCommand}" />
+                                        </Grid.GestureRecognizers>
+                                        <Border
+                                            HeightRequest="26"
+                                            Stroke="{DynamicResource CheckStroke}"
+                                            StrokeShape="RoundRectangle 7"
+                                            StrokeThickness="2"
+                                            WidthRequest="26">
+                                            <Border.Triggers>
+                                                <DataTrigger
+                                                    Binding="{Binding IsSelected}"
+                                                    TargetType="Border"
+                                                    Value="True">
+                                                    <Setter Property="BackgroundColor" Value="{DynamicResource InverseBackground}" />
+                                                    <Setter Property="StrokeThickness" Value="0" />
+                                                </DataTrigger>
+                                            </Border.Triggers>
+                                            <Path
+                                                Data="M5 12l5 5L19 7"
+                                                HeightRequest="14"
+                                                IsVisible="{Binding IsSelected}"
+                                                Stroke="{DynamicResource InverseText}"
+                                                StrokeThickness="2.4"
+                                                Style="{StaticResource StrokeIcon}"
+                                                WidthRequest="14" />
+                                        </Border>
+                                    </Grid>
+                                    <VerticalStackLayout
+                                        Grid.Column="1"
+                                        Spacing="4"
+                                        VerticalOptions="Center">
+                                        <Entry
+                                            FontFamily="HankenSemiBold"
+                                            FontSize="17"
+                                            IsSpellCheckEnabled="True"
+                                            MaxLength="200"
+                                            Text="{Binding Title}" />
+                                        <HorizontalStackLayout Spacing="8">
+                                            <Border
+                                                Padding="12,0"
+                                                BackgroundColor="{Binding ListBackground}"
+                                                HeightRequest="32"
+                                                IsVisible="{Binding HasList}"
+                                                StrokeShape="RoundRectangle 16"
+                                                StrokeThickness="0">
+                                                <Label
+                                                    FontFamily="HankenMedium"
+                                                    FontSize="14"
+                                                    Text="{Binding ListName}"
+                                                    TextColor="{Binding ListText}"
+                                                    VerticalOptions="Center" />
+                                            </Border>
+                                            <Border
+                                                Padding="12,0"
+                                                HeightRequest="32"
+                                                IsVisible="{Binding HasWhen}"
+                                                Stroke="{DynamicResource StrokeStrong}"
+                                                StrokeShape="RoundRectangle 16"
+                                                StrokeThickness="1">
+                                                <Label
+                                                    FontFamily="HankenMedium"
+                                                    FontSize="14"
+                                                    Text="{Binding When}"
+                                                    VerticalOptions="Center" />
+                                            </Border>
+                                            <Border
+                                                Padding="12,0"
+                                                HeightRequest="32"
+                                                IsVisible="{Binding HasNoWhen}"
+                                                Stroke="{DynamicResource AccentText}"
+                                                StrokeDashArray="3,2"
+                                                StrokeShape="RoundRectangle 16"
+                                                StrokeThickness="1">
+                                                <Label
+                                                    FontFamily="HankenMedium"
+                                                    FontSize="14"
+                                                    Text="¿Para cuándo?"
+                                                    TextColor="{DynamicResource AccentText}"
+                                                    VerticalOptions="Center" />
+                                            </Border>
+                                        </HorizontalStackLayout>
+                                    </VerticalStackLayout>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <!-- Agendar lo marcado -->
+        <Button
+            Grid.Row="3"
+            Margin="16,8,16,22"
+            BackgroundColor="{DynamicResource InverseBackground}"
+            Command="{Binding ScheduleCommand}"
+            CornerRadius="30"
+            FontFamily="HankenSemiBold"
+            FontSize="17"
+            HeightRequest="60"
+            IsVisible="{Binding HasItems}"
+            Text="{Binding ScheduleText, StringFormat='{0}  →'}"
+            TextColor="{DynamicResource InverseText}" />
+    </Grid>
+</ContentPage>
