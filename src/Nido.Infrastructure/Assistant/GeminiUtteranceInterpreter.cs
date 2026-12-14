@@ -110,5 +110,4 @@ internal sealed class GeminiUtteranceInterpreter(
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
         return ((int)response.StatusCode, body);
     }
-    }
 }
