@@ -71,10 +71,12 @@ src/
     DependencyInjection.cs
   Nido.App/
     Views/             TodayPage, TalkPage, ListsPage, ListDetailPage, AssistantPage,
-                       ConfirmTasksPage, SettingsPage, TaskRowView
-    ViewModels/        Un ViewModel por pantalla + modelos de fila
-    Controls/          OrbView (SKCanvasView) y OrbRenderer (dibujo puro con SkiaSharp)
-    Services/          AppInitializer, IDialogService, INavigationService, SecureApiKeyStore
+                       ConfirmTasksPage, SettingsPage (Perfil), TaskRowView
+    ViewModels/        Un ViewModel por pantalla + modelos de fila; CategoryPalette
+    Controls/          BottomNav (barra inferior con el micrófono), OrbView (SKCanvasView) y
+                       OrbRenderer (dibujo puro con SkiaSharp)
+    Resources/Styles/  Colors.xaml (fijos), LightTheme.xaml / DarkTheme.xaml, Styles.xaml
+    Services/          AppInitializer, ThemeService, IDialogService, INavigationService, SecureApiKeyStore
       Voice/           MauiSpeechOutput (TTS), UnsupportedSpeechInput
     Platforms/Android/
       Voice/           AndroidSpeechInput + SpeechListener (SpeechRecognizer nativo)
@@ -86,12 +88,16 @@ tests/
 
 | Pantalla | Qué muestra | Datos |
 |---|---|---|
-| **Hoy** | Saludo, progreso del día y tareas agrupadas (atrasadas, para hoy, cuando puedas, hechas hoy) | SQLite (datos de demo) |
-| **Hablar** | Orbe animado con 4 estados, texto parcial mientras hablas, transcripción, sugerencias y opción de respuesta hablada | **Voz real**: reconocimiento nativo de Android y síntesis de voz; respuesta de `NidoAssistant` |
-| **Listas** | Tarjetas por lista con avance; detalle con alta de elementos | SQLite |
-| **Asistente** | Chat escrito con Nido | `NidoAssistant` (Gemini o reglas locales) |
+| **Hoy** | Saludo, titular del día, los próximos 7 días, "Resumen de Nido" (se puede escuchar), filtro por lista y agenda con la línea "Ahora" | `GetTodayUseCase`, `GetWeekUseCase` |
+| **Hablar** | Pantalla oscura que empieza a escuchar al abrirse: lo que dijiste en grande, orbe, respuesta de Nido, sugerencias; ✕ vuelve, ✓ abre la conversación | **Voz real**: reconocimiento nativo de Android y síntesis de voz; respuesta de `NidoAssistant` |
+| **Listas** | "Tus listas": tarjetas pastel por categoría con sus pendientes; detalle con casillas por sección y alta de elementos | SQLite |
+| **Nido (chat)** | Conversación escrita con Nido, con micrófono para pasar a la voz | `NidoAssistant` (Gemini o reglas locales) |
 | **Confirmar** | "Entendí N tareas": lo que Nido entendió, editable, antes de guardarlo | `TaskProposal` → `ApplyTaskProposalUseCase` |
-| **Ajustes** | Pegar o borrar la clave de Gemini; estado y nota de privacidad | `SecureStorage` |
+| **Perfil** | El día en números, tema (Claro, Oscuro, Auto), clave de Gemini y privacidad | `SecureStorage`, `Preferences` |
+
+La barra inferior (Hoy, Listas, micrófono, Nido, Perfil) es propia (`Controls/BottomNav`): la de
+Shell no admite el botón central elevado del diseño. El diseño trae además "Capturar" (fotos),
+que todavía no existe; su lugar lo ocupa Perfil.
 
 El orbe se dibuja en `OrbRenderer`, que no depende de MAUI. Su contorno es un círculo deformado por
 tres ondas senoidales; cada estado (`Idle`, `Listening`, `Thinking`, `Speaking`) cambia amplitud,
@@ -231,6 +237,11 @@ modelo ya devuelve el término limpio en `query`; la heurística queda para las 
    recuerdos se responden al momento. **Tareas nuevas y cosas hechas no se guardan solas**: se
    devuelven como `TaskProposal` y la pantalla **Confirmar** ("Entendí 3 tareas") permite corregir
    el texto o quitar elementos antes de que `ApplyTaskProposalUseCase` los guarde.
+3. **Recordar la conversación**: chat y voz son la misma conversación. `ConversationMemory`
+   guarda hasta 6 intercambios de los últimos 30 minutos y `GeminiProtocol` los incluye en la
+   instrucción, así «agrégale también huevos» o «bórrala» se entienden por lo dicho antes. En la
+   app, `ConversationService` guarda los mensajes: lo que dices por voz aparece en el chat y al
+   revés. Solo corre un turno a la vez, sea escrito o de voz.
 
 ```mermaid
 sequenceDiagram
@@ -258,16 +269,21 @@ Se llama a `models/{modelo}:generateContent` con `responseMimeType: application/
 
 ```json
 {
-  "intent": "create_tasks | log_done | ask_history | save_memory | recall_memory | unknown",
+  "intent": "create_tasks | log_done | ask_history | save_memory | recall_memory | query_pending | edit_task | delete_tasks | chat | unknown",
   "tasks": [{ "title": "Pan", "list": "Compras", "due_date": "2026-12-14", "due_time": "18:30" }],
   "query": "aceite",
-  "memory": "Las llaves están en el cajón azul"
+  "memory": "Las llaves están en el cajón azul",
+  "list": "Compras",
+  "day": "2026-12-14",
+  "reply": "¡Hola! ¿Qué hacemos hoy?",
+  "options": ["Ver mis pendientes"]
 }
 ```
 
-- Las instrucciones del sistema incluyen la **fecha de hoy** (para "mañana", "el viernes") y los
-  **nombres de las listas** (para asignar "al súper" a la lista correcta). Nada más del usuario
-  se envía: ni tareas, ni historial, ni recuerdos.
+- Las instrucciones del sistema incluyen la **fecha de hoy** (para "mañana", "el viernes"), los
+  **nombres de las listas** (para asignar "al súper" a la lista correcta) y las **últimas frases
+  de la conversación** (hasta 6 de los últimos 30 minutos, para entender "bórrala"). No se envían
+  la lista de tareas, el historial ni los recuerdos; solo lo que ya se dijo en la conversación.
 - La respuesta se lee con `JsonDocument` sin confiar en ella: intención desconocida, fechas
   inválidas o títulos vacíos se descartan, y hay un máximo de 20 tareas.
 - El modelo por defecto es `gemini-flash-latest` (alias del Flash vigente); se cambia en
@@ -292,6 +308,18 @@ aceite?"), con "cuándo…", "la última vez…" o "… o no", es `ask_history`.
 
 La coincidencia busca tareas **pendientes** cuyo título normalizado contiene el término
 (`FindPendingByTitleAsync`); gana el título exacto y, si no, el más corto.
+
+### Consultar, cambiar y borrar
+
+| Intención | Qué hace | Ejemplo |
+|---|---|---|
+| `query_pending` | Responde al momento con lo pendiente de una lista (`list`), de un día (`day`, hoy incluye lo atrasado) o todo. El chat muestra **casillas**: tocarlas marca la tarea como hecha o la reabre | "Tienes 2 pendientes en Compras: pan y leche." |
+| `edit_task` | Busca la tarea (`query`) entre las pendientes y propone `Update` con título, lista o fecha nuevos. Si solo cambia la hora, conserva el día | "¿Cambio «Pan»? Se llamará «Pan integral»." |
+| `delete_tasks` | Propone `Delete` (borrado lógico) para cada tarea que encuentra y dice cuáles no | "¿Borro 2 tareas: pan y leche?" |
+| `chat` | Gemini responde con sus palabras (`reply`) y, si pregunta algo, con **opciones** que se tocan en el chat | "¡Hola! ¿En qué te ayudo?" |
+
+Cambiar y borrar pasan por la misma confirmación que crear: nada se modifica hasta que el usuario
+toca Guardar o Borrar. Cuando Nido no entiende, el chat ofrece opciones para empezar.
 
 ### La clave de Gemini
 
@@ -374,6 +402,23 @@ sequenceDiagram
   eso la app no los "ve". El reconocimiento lo hace el servicio de voz del sistema; el permiso de
   Internet existe solo para Gemini (§5).
 - **Lo que se crea por voz** se guarda con `source = Voice` (el asistente recibe el canal).
+
+### Avisos de recordatorio
+
+Cada tarea pendiente con fecha y hora en el futuro tiene un aviso del teléfono a esa hora.
+
+- **Qué avisar** lo decide `SyncRemindersUseCase` (Core): las pendientes con hora en los próximos
+  60 días, las 50 más próximas (Android limita las alarmas por app). Si el usuario apaga los
+  avisos en Perfil, se cancelan todos.
+- **Cómo** lo hace `IReminderScheduler`; en Android, `AndroidReminderScheduler`: una alarma de
+  `AlarmManager` por tarea que, a la hora, dispara `ReminderReceiver` y muestra una notificación
+  en el canal "Recordatorios". Lo programado se guarda en el teléfono para cancelar lo que sobra
+  y para que `ReminderBootReceiver` lo reprograme al reiniciar.
+- **Cuándo** se sincroniza (`ReminderService`, App): al abrir la app, al salir de ella y después de
+  confirmar tareas. Así un aviso no suena por una tarea que ya se hizo o se borró.
+- **Permisos**: `POST_NOTIFICATIONS` se pide una vez, la primera vez que hay un aviso que programar
+  (Android 13+). `SCHEDULE_EXACT_ALARM` permite la hora exacta; sin él (Android 14+ puede negarlo),
+  el aviso llega con unos minutos de margen. `RECEIVE_BOOT_COMPLETED` para reprogramar al reiniciar.
 
 ### Cómo responde a los problemas
 

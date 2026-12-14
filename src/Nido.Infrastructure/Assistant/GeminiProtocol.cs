@@ -16,6 +16,8 @@ internal static class GeminiProtocol
 {
     public const int MaxTasks = 20;
 
+    public const int MaxOptions = 4;
+
     private static readonly CultureInfo Spanish = CultureInfo.GetCultureInfo("es");
 
     private static readonly Dictionary<string, AssistantIntent> Intents = new(StringComparer.Ordinal)
@@ -25,6 +27,10 @@ internal static class GeminiProtocol
         ["ask_history"] = AssistantIntent.AskHistory,
         ["save_memory"] = AssistantIntent.SaveMemory,
         ["recall_memory"] = AssistantIntent.RecallMemory,
+        ["query_pending"] = AssistantIntent.QueryPending,
+        ["edit_task"] = AssistantIntent.EditTask,
+        ["delete_tasks"] = AssistantIntent.DeleteTasks,
+        ["chat"] = AssistantIntent.Chat,
         ["unknown"] = AssistantIntent.Unknown,
     };
 
@@ -71,7 +77,23 @@ internal static class GeminiProtocol
                 cajón azul"). En "memory", el dato como una oración completa.
               - "recall_memory": busca un dato guardado ("dónde dejé las llaves"). En "query", las
                 palabras clave ("llaves").
-              - "unknown": nada de lo anterior.
+              - "query_pending": pregunta qué tiene pendiente ("qué tengo hoy", "qué tengo en compras",
+                "qué me falta"). En "list", la lista si la nombra; en "day" (AAAA-MM-DD), el día si lo
+                nombra ("hoy", "mañana", "el viernes").
+              - "edit_task": quiere cambiar una tarea que ya existe ("cambia pan por pan integral",
+                "mueve el dentista al viernes a las 10", "pasa la leche a compras"). En "query", la
+                tarea que cambia en pocas palabras ("pan"); en "tasks", UN elemento con lo nuevo:
+                "title" con el título nuevo o "" si no cambia, y "list", "due_date" o "due_time" solo
+                si cambian.
+              - "delete_tasks": quiere borrar o quitar tareas ("borra la leche", "quita pan y huevos de
+                compras"). En "tasks", un elemento por tarea, con su título en pocas palabras.
+              - "chat": un saludo, una pregunta general o algo que no es ninguna de las anteriores.
+                En "reply", tu respuesta en español, amable y breve (una o dos oraciones). Si haces una
+                pregunta, pon en "options" hasta 3 respuestas cortas que el usuario podría tocar.
+                No inventes datos de sus tareas: para eso están las otras intenciones.
+              - "unknown": no se entiende la frase.
+            - Si el usuario se refiere a algo dicho antes ("bórrala", "cámbiala para mañana"), usa la
+              conversación reciente para saber qué tarea es.
             - Una frase como "ya compré aceite" sin signos de pregunta es "log_done".
             - Títulos de tareas: breves, con mayúscula inicial e incluyendo la acción cuando no es
               una compra ("Llamar al dentista", "Pan").
@@ -80,7 +102,30 @@ internal static class GeminiProtocol
             - "due_date" (AAAA-MM-DD) y "due_time" (HH:mm, 24 h): solo si se mencionan. Hoy es
               {today.ToString("dddd", Spanish)} {today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}.
             - No inventes tareas ni datos que el usuario no dijo.
+            {RecentConversation(context)}
             """;
+    }
+
+    /// <summary>
+    /// Lo último que se habló, para entender referencias ("bórrala", "y también huevos"). El chat y
+    /// la voz comparten esta conversación.
+    /// </summary>
+    private static string RecentConversation(InterpretationContext context)
+    {
+        if (context.RecentTurns is not { Count: > 0 } turns)
+        {
+            return string.Empty;
+        }
+
+        var lines = turns.Select(t => $"  Usuario: {OneLine(t.UserText)}\n  Nido: {OneLine(t.ReplyText)}");
+        return "\nConversación reciente (úsala solo para entender a qué se refiere el usuario; " +
+               "interpreta únicamente su último mensaje):\n" + string.Join("\n", lines);
+    }
+
+    private static string OneLine(string text)
+    {
+        var line = text.ReplaceLineEndings(" ").Trim();
+        return line.Length <= 300 ? line : line[..300] + "…";
     }
 
     /// <summary>Esquema (subconjunto de OpenAPI 3.0) que Gemini respeta en <c>responseSchema</c>.</summary>
@@ -112,6 +157,15 @@ internal static class GeminiProtocol
             },
             ["query"] = new JsonObject { ["type"] = "STRING", ["nullable"] = true },
             ["memory"] = new JsonObject { ["type"] = "STRING", ["nullable"] = true },
+            ["list"] = new JsonObject { ["type"] = "STRING", ["nullable"] = true },
+            ["day"] = new JsonObject { ["type"] = "STRING", ["nullable"] = true, ["description"] = "AAAA-MM-DD" },
+            ["reply"] = new JsonObject { ["type"] = "STRING", ["nullable"] = true },
+            ["options"] = new JsonObject
+            {
+                ["type"] = "ARRAY",
+                ["nullable"] = true,
+                ["items"] = new JsonObject { ["type"] = "STRING" },
+            },
         },
         ["required"] = new JsonArray("intent", "tasks"),
     };
@@ -162,10 +216,12 @@ internal static class GeminiProtocol
             {
                 foreach (var item in taskArray.EnumerateArray().Take(MaxTasks))
                 {
-                    if (item.ValueKind == JsonValueKind.Object && GetString(item, "title") is { } title)
+                    // Al cambiar una tarea, el título vacío significa "el título no cambia".
+                    var title = item.ValueKind == JsonValueKind.Object ? GetString(item, "title") : null;
+                    if (title is not null || (intent == AssistantIntent.EditTask && item.ValueKind == JsonValueKind.Object))
                     {
                         tasks.Add(new InterpretedTask(
-                            title,
+                            title ?? string.Empty,
                             GetString(item, "list"),
                             ParseDate(GetString(item, "due_date")),
                             ParseTime(GetString(item, "due_time"))));
@@ -173,7 +229,24 @@ internal static class GeminiProtocol
                 }
             }
 
-            return new UtteranceInterpretation(intent, tasks, GetString(root, "query"), GetString(root, "memory"));
+            var options = new List<string>();
+            if (root.TryGetProperty("options", out var optionArray) && optionArray.ValueKind == JsonValueKind.Array)
+            {
+                options.AddRange(optionArray.EnumerateArray()
+                    .Where(o => o.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(o.GetString()))
+                    .Select(o => o.GetString()!.Trim())
+                    .Take(MaxOptions));
+            }
+
+            return new UtteranceInterpretation(
+                intent,
+                tasks,
+                GetString(root, "query"),
+                GetString(root, "memory"),
+                GetString(root, "list"),
+                ParseDate(GetString(root, "day")),
+                GetString(root, "reply"),
+                options.Count == 0 ? null : options);
         }
         catch (JsonException)
         {

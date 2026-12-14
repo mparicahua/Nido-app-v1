@@ -49,6 +49,30 @@ public static class RuleBasedInterpreter
         "tome", "acabe", "cambie", "renove", "mande", "envie", "lleve", "barri", "cocine", "planche",
     };
 
+    /// <summary>"¿Qué tengo hoy?", "¿qué me falta en compras?", "mis pendientes".</summary>
+    private static readonly string[][] PendingPrefixes =
+    [
+        ["dime", "que", "tengo"], ["que", "tengo"], ["que", "me", "falta"], ["que", "falta"], ["que", "hay"],
+        ["que", "tareas", "tengo"], ["que", "pendientes", "tengo"], ["mis", "pendientes"], ["mis", "tareas"],
+        ["muestrame"], ["ensename"],
+    ];
+
+    /// <summary>"Borra la leche", "quita pan y huevos de compras".</summary>
+    private static readonly string[][] DeletePrefixes =
+        [["borra"], ["borrar"], ["borrame"], ["elimina"], ["eliminar"], ["eliminame"], ["quita"], ["quitar"], ["quitame"]];
+
+    /// <summary>"Cambia pan por pan integral", "mueve el dentista para mañana", "pasa la leche a compras".</summary>
+    private static readonly string[][] EditPrefixes =
+        [["cambia"], ["cambiar"], ["cambiale"], ["renombra"], ["corrige"], ["mueve"], ["mover"], ["pasa"]];
+
+    private static readonly HashSet<string> PendingFillers = new(StringComparer.Ordinal)
+    {
+        "que", "hacer", "comprar", "pendiente", "pendientes", "tarea", "tareas", "para", "en", "de", "del",
+        "la", "el", "mi", "mis", "lista", "por", "todo", "todas", "todos", "hoy", "mañana", "pasado", "ahora",
+    };
+
+    private static readonly HashSet<string> RemovePrepositions = new(StringComparer.Ordinal) { "de", "del", "en" };
+
     private static readonly HashSet<string> ItemSeparators = new(StringComparer.Ordinal) { "y", "e" };
 
     private static readonly HashSet<string> ListPrepositions = new(StringComparer.Ordinal) { "a", "al", "en", "para" };
@@ -70,6 +94,22 @@ public static class RuleBasedInterpreter
         if (TryStrip(words, MemoryPrefixes, out var memory) && memory.Count > 0)
         {
             return new UtteranceInterpretation(AssistantIntent.SaveMemory, [], Memory: Capitalize(Join(memory)));
+        }
+
+        if (TryStrip(words, PendingPrefixes, out var pendingBody))
+        {
+            return Pending(pendingBody, leadingDate, context);
+        }
+
+        if (TryStrip(words, DeletePrefixes, out var deleteBody) && deleteBody.Count > 0)
+        {
+            return Delete(deleteBody, context);
+        }
+
+        if (TryStrip(words, EditPrefixes, out var editBody) && editBody.Count > 0
+            && Edit(editBody, context) is { } edit)
+        {
+            return edit;
         }
 
         if (TryStrip(words, ListPrefixes, out var listBody) && listBody.Count > 0)
@@ -136,6 +176,111 @@ public static class RuleBasedInterpreter
         return tasks.Count == 0
             ? UtteranceInterpretation.Unknown
             : new UtteranceInterpretation(AssistantIntent.CreateTasks, tasks);
+    }
+
+    /// <summary>Lo que sigue a "qué tengo": el día ("hoy", "mañana") y la lista ("en compras").</summary>
+    private static UtteranceInterpretation Pending(List<Word> body, DateOnly? leadingDate, InterpretationContext context)
+    {
+        var day = leadingDate;
+        if (ContainsSequence(body, "pasado", "mañana"))
+        {
+            day = context.Today.AddDays(2);
+        }
+        else if (body.Exists(w => w.Norm == "mañana"))
+        {
+            day = context.Today.AddDays(1);
+        }
+        else if (body.Exists(w => w.Norm is "hoy" or "ahora"))
+        {
+            day = context.Today;
+        }
+
+        // Una lista que existe, en cualquier parte de la frase ("¿qué tengo en compras para hoy?").
+        var norms = body.ConvertAll(w => w.Norm);
+        string? listName = null;
+        foreach (var name in context.ListNames.OrderByDescending(n => n.Length))
+        {
+            var nameWords = Tokenize(name).ConvertAll(w => w.Norm);
+            if (nameWords.Count > 0 && Enumerable.Range(0, Math.Max(0, norms.Count - nameWords.Count + 1))
+                    .Any(i => norms.Skip(i).Take(nameWords.Count).SequenceEqual(nameWords)))
+            {
+                listName = name;
+                break;
+            }
+        }
+
+        // Una lista que no existe ("¿qué tengo en ferretería?"): el asistente dirá cuáles hay.
+        if (listName is null)
+        {
+            var rest = body.Where(w => !PendingFillers.Contains(w.Norm)).ToList();
+            var named = body.Exists(w => w.Norm is "en" or "lista");
+            if (named && rest.Count > 0)
+            {
+                listName = Join(rest);
+            }
+        }
+
+        return new UtteranceInterpretation(AssistantIntent.QueryPending, [], ListName: listName, Day: listName is null ? day : null);
+    }
+
+    /// <summary>"la leche", "pan y huevos de compras", "la tarea de llamar al dentista".</summary>
+    private static UtteranceInterpretation Delete(List<Word> body, InterpretationContext context)
+    {
+        var listName = TakeListSuffix(ref body, context.ListNames, RemovePrepositions);
+        var tasks = SplitItems(body)
+            .Select(SkipTaskWord)
+            .Where(item => item.Count > 0)
+            .Select(item => new InterpretedTask(Join(item), listName))
+            .ToList();
+
+        return tasks.Count == 0
+            ? UtteranceInterpretation.Unknown
+            : new UtteranceInterpretation(AssistantIntent.DeleteTasks, tasks);
+    }
+
+    /// <summary>
+    /// "pan por pan integral" (nuevo título) o "el dentista para mañana", "la leche a compras"
+    /// (nueva fecha o lista). <c>null</c> si no se entiende qué cambiar.
+    /// </summary>
+    private static UtteranceInterpretation? Edit(List<Word> body, InterpretationContext context)
+    {
+        var porIndex = body.FindIndex(w => w.Norm == "por");
+        if (porIndex > 0 && porIndex < body.Count - 1)
+        {
+            var target = SkipTaskWord(StripLeadingArticles(body[..porIndex]));
+            var newTitle = StripLeadingArticles(body[(porIndex + 1)..]);
+            return target.Count == 0 || newTitle.Count == 0
+                ? null
+                : new UtteranceInterpretation(AssistantIntent.EditTask, [new InterpretedTask(Capitalize(Join(newTitle)))], Query: Join(target));
+        }
+
+        var date = TakeTrailingDate(ref body, context.Today);
+        while (body.Count > 1 && body[^1].Norm is "a" or "al" or "para")
+        {
+            body = body[..^1];
+        }
+
+        var listName = date is null ? TakeListSuffix(ref body, context.ListNames, ListPrepositions) : null;
+        if (date is null && listName is null)
+        {
+            return null;
+        }
+
+        var task = SkipTaskWord(StripLeadingArticles(body));
+        return task.Count == 0
+            ? null
+            : new UtteranceInterpretation(AssistantIntent.EditTask, [new InterpretedTask(string.Empty, listName, date)], Query: Join(task));
+    }
+
+    /// <summary>"tarea de llamar al dentista" → "llamar al dentista".</summary>
+    private static List<Word> SkipTaskWord(List<Word> words)
+    {
+        if (words.Count > 2 && words[0].Norm is "tarea" && words[1].Norm is "de")
+        {
+            return words[2..];
+        }
+
+        return words;
     }
 
     /// <summary>"ya compré el aceite y el pan" → "el aceite y el pan"; "pagué la luz" → "la luz".</summary>
@@ -211,13 +356,16 @@ public static class RuleBasedInterpreter
     }
 
     /// <summary>"… a la lista de compras", "… a compras", "… en la casa" (si esa lista existe).</summary>
-    private static string? TakeListSuffix(ref List<Word> words, IReadOnlyList<string> listNames)
+    private static string? TakeListSuffix(ref List<Word> words, IReadOnlyList<string> listNames) =>
+        TakeListSuffix(ref words, listNames, ListPrepositions);
+
+    private static string? TakeListSuffix(ref List<Word> words, IReadOnlyList<string> listNames, HashSet<string> prepositions)
     {
         // Forma explícita: "a la lista de compras", "en mi lista del súper".
         var listIndex = words.FindLastIndex(w => w.Norm == "lista");
         if (listIndex >= 2 && listIndex < words.Count - 1
             && words[listIndex - 1].Norm is "la" or "mi"
-            && ListPrepositions.Contains(words[listIndex - 2].Norm))
+            && prepositions.Contains(words[listIndex - 2].Norm))
         {
             var nameStart = listIndex + 1;
             while (nameStart < words.Count - 1 && words[nameStart].Norm is "de" or "del" or "la" or "el")
@@ -251,7 +399,7 @@ public static class RuleBasedInterpreter
                 cut--;
             }
 
-            if (cut > 1 && ListPrepositions.Contains(words[cut - 1].Norm))
+            if (cut > 1 && prepositions.Contains(words[cut - 1].Norm))
             {
                 words = words[..(cut - 1)];
                 return listName;

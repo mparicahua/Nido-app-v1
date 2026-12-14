@@ -17,4 +17,10 @@ public partial class TodayPage : ContentPage
         base.OnAppearing();
         await _viewModel.LoadAsync();
     }
+
+    protected override void OnDisappearing()
+    {
+        base.OnDisappearing();
+        _viewModel.StopSpeaking();
+    }
 }

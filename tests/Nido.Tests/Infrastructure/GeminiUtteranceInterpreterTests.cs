@@ -176,6 +176,10 @@ public class GeminiProtocolTests
     [InlineData("ask_history", AssistantIntent.AskHistory)]
     [InlineData("save_memory", AssistantIntent.SaveMemory)]
     [InlineData("recall_memory", AssistantIntent.RecallMemory)]
+    [InlineData("query_pending", AssistantIntent.QueryPending)]
+    [InlineData("edit_task", AssistantIntent.EditTask)]
+    [InlineData("delete_tasks", AssistantIntent.DeleteTasks)]
+    [InlineData("chat", AssistantIntent.Chat)]
     [InlineData("unknown", AssistantIntent.Unknown)]
     public void ParsesEveryIntent(string name, AssistantIntent intent) =>
         Assert.Equal(intent, GeminiProtocol.ParseInterpretation($$"""{"intent":"{{name}}","tasks":[]}""")!.Intent);
@@ -187,6 +191,37 @@ public class GeminiProtocolTests
 
         Assert.Equal("aceite", result.Query);
         Assert.Null(result.Memory);
+    }
+
+    [Fact]
+    public void LeeListaYDiaDeUnaConsulta()
+    {
+        var result = GeminiProtocol.ParseInterpretation("""{"intent":"query_pending","tasks":[],"list":"Compras","day":"2026-12-14"}""")!;
+
+        Assert.Equal("Compras", result.ListName);
+        Assert.Equal(new DateOnly(2026, 12, 14), result.Day);
+    }
+
+    [Fact]
+    public void AlCambiarUnaTarea_ElTituloVacioSignificaQueNoCambia()
+    {
+        var result = GeminiProtocol.ParseInterpretation("""
+            {"intent":"edit_task","query":"dentista","tasks":[{"title":"","due_date":"2026-12-18","due_time":"10:00"}]}
+            """)!;
+
+        Assert.Equal("dentista", result.Query);
+        Assert.Equal(new InterpretedTask(string.Empty, null, new DateOnly(2026, 12, 18), new TimeOnly(10, 0)), Assert.Single(result.Tasks));
+    }
+
+    [Fact]
+    public void LeeLaRespuestaLibreYSusOpciones()
+    {
+        var result = GeminiProtocol.ParseInterpretation("""
+            {"intent":"chat","tasks":[],"reply":"¡Hola! ¿Qué hacemos hoy?","options":["Ver mis pendientes"," ","Agregar algo",3,"a","b","c"]}
+            """)!;
+
+        Assert.Equal("¡Hola! ¿Qué hacemos hoy?", result.Reply);
+        Assert.Equal(["Ver mis pendientes", "Agregar algo", "a", "b"], result.Options);
     }
 
     [Theory]
@@ -227,10 +262,25 @@ public class GeminiProtocolTests
     {
         var names = GeminiProtocol.ResponseSchema()["properties"]!["intent"]!["enum"]!.AsArray().Select(n => n!.GetValue<string>());
 
-        Assert.Equal(["create_tasks", "log_done", "ask_history", "save_memory", "recall_memory", "unknown"], names);
+        Assert.Equal(
+            ["create_tasks", "log_done", "ask_history", "save_memory", "recall_memory", "query_pending", "edit_task", "delete_tasks", "chat", "unknown"],
+            names);
     }
 
     [Fact]
     public void RequestIsValidJson() =>
         JsonDocument.Parse(GeminiProtocol.BuildRequest("hola", new InterpretationContext(TestClock.DefaultNow, TestClock.Zone, [])).ToJsonString()).Dispose();
+
+    [Fact]
+    public void LaInstruccionIncluyeLaConversacionReciente()
+    {
+        var turns = new[] { new ConversationTurn("Agrega pan a compras", "Entendí una tarea: «Pan». ¿La guardo?", TestClock.DefaultNow) };
+        var context = new InterpretationContext(TestClock.DefaultNow, TestClock.Zone, ["Compras"], turns);
+
+        var instruction = GeminiProtocol.SystemInstruction(context);
+
+        Assert.Contains("Conversación reciente", instruction, StringComparison.Ordinal);
+        Assert.Contains("Usuario: Agrega pan a compras", instruction, StringComparison.Ordinal);
+        Assert.DoesNotContain("Conversación reciente", GeminiProtocol.SystemInstruction(context with { RecentTurns = [] }), StringComparison.Ordinal);
+    }
 }

@@ -1,63 +1,192 @@
 <?xml version="1.0" encoding="utf-8" ?>
+<!-- Detalle de una lista: encabezado pastel, campo para agregar y casillas por sección. -->
 <ContentPage
     x:Class="Nido.App.Views.ListDetailPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-    xmlns:views="clr-namespace:Nido.App.Views"
     xmlns:vm="clr-namespace:Nido.App.ViewModels"
     Title="{Binding Title}"
-    x:DataType="vm:ListDetailViewModel"
-    Shell.NavBarIsVisible="True"
-    Shell.TabBarIsVisible="False">
+    x:DataType="vm:ListDetailViewModel">
 
     <Grid RowDefinitions="Auto,Auto,*">
-        <HorizontalStackLayout Padding="24,16,24,8" Spacing="14">
-            <Label FontSize="36" Text="{Binding Icon}" VerticalOptions="Center" />
-            <VerticalStackLayout VerticalOptions="Center">
-                <Label Style="{StaticResource ScreenTitle}" Text="{Binding Title}" />
-                <Label Style="{StaticResource Caption}" Text="{Binding CountText}" />
-            </VerticalStackLayout>
-        </HorizontalStackLayout>
+
+        <!-- Encabezado -->
+        <Border
+            Margin="14,14,14,0"
+            Padding="16,14,16,18"
+            BackgroundColor="{Binding Background}"
+            StrokeShape="RoundRectangle 26">
+            <Grid
+                ColumnDefinitions="Auto,*"
+                RowDefinitions="Auto,Auto,Auto"
+                RowSpacing="6">
+                <Border
+                    BackgroundColor="{DynamicResource IconTile}"
+                    HeightRequest="40"
+                    SemanticProperties.Description="Volver"
+                    StrokeShape="Ellipse"
+                    WidthRequest="40">
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Command="{Binding BackCommand}" />
+                    </Border.GestureRecognizers>
+                    <Path
+                        Data="M15 5l-7 7 7 7"
+                        HeightRequest="18"
+                        Style="{StaticResource StrokeIcon}"
+                        WidthRequest="18" />
+                </Border>
+                <Label
+                    Grid.Row="1"
+                    Grid.ColumnSpan="2"
+                    Margin="0,10,0,0"
+                    FontSize="30"
+                    Text="{Binding Icon}" />
+                <VerticalStackLayout
+                    Grid.Row="2"
+                    Grid.ColumnSpan="2"
+                    Spacing="0">
+                    <Label
+                        FontFamily="Serif"
+                        FontSize="36"
+                        Text="{Binding Title}" />
+                    <Label
+                        FontSize="13"
+                        Text="{Binding CountText}"
+                        TextColor="{Binding Deep}" />
+                </VerticalStackLayout>
+            </Grid>
+        </Border>
 
         <!-- Agregar elemento -->
         <Border
             Grid.Row="1"
-            Margin="16,8"
-            Padding="16,4,6,4"
-            Style="{StaticResource Card}">
+            Margin="14,12,14,4"
+            Padding="18,0,6,0"
+            BackgroundColor="{DynamicResource Surface}"
+            HeightRequest="52"
+            Stroke="{DynamicResource StrokeStrong}"
+            StrokeShape="RoundRectangle 26"
+            StrokeThickness="1">
             <Grid ColumnDefinitions="*,Auto">
                 <Entry
                     Placeholder="Añadir a la lista…"
                     ReturnCommand="{Binding AddItemCommand}"
                     ReturnType="Done"
-                    Text="{Binding NewItemText}" />
-                <Button
+                    Text="{Binding NewItemText}"
+                    VerticalOptions="Center" />
+                <Border
                     Grid.Column="1"
-                    Command="{Binding AddItemCommand}"
-                    CornerRadius="20"
+                    BackgroundColor="{DynamicResource InverseBackground}"
                     HeightRequest="40"
-                    ImageSource="icon_send.png"
                     SemanticProperties.Description="Agregar"
-                    WidthRequest="40" />
+                    StrokeShape="Ellipse"
+                    WidthRequest="40">
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Command="{Binding AddItemCommand}" />
+                    </Border.GestureRecognizers>
+                    <Path
+                        Data="M12 5v14 M5 12h14"
+                        HeightRequest="18"
+                        Stroke="{DynamicResource InverseText}"
+                        Style="{StaticResource StrokeIcon}"
+                        WidthRequest="18" />
+                </Border>
             </Grid>
         </Border>
 
         <CollectionView
             Grid.Row="2"
-            ItemsSource="{Binding Items}"
+            Margin="14,0"
+            IsGrouped="True"
+            ItemsSource="{Binding Groups}"
             SelectionMode="None">
+            <CollectionView.GroupHeaderTemplate>
+                <DataTemplate x:DataType="vm:TaskGroup">
+                    <Label
+                        Margin="6,18,6,6"
+                        Style="{StaticResource Eyebrow}"
+                        Text="{Binding Title}" />
+                </DataTemplate>
+            </CollectionView.GroupHeaderTemplate>
+
+            <!-- Fila con casilla -->
             <CollectionView.ItemTemplate>
                 <DataTemplate x:DataType="vm:TaskItemViewModel">
-                    <views:TaskRowView />
+                    <Grid
+                        Padding="6,0"
+                        ColumnDefinitions="Auto,*,Auto"
+                        ColumnSpacing="14"
+                        MinimumHeightRequest="52"
+                        RowDefinitions="*,Auto">
+                        <Grid.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding ToggleCommand}" />
+                        </Grid.GestureRecognizers>
+                        <Border
+                            BackgroundColor="{Binding CheckFill}"
+                            HeightRequest="22"
+                            Stroke="{DynamicResource CheckStroke}"
+                            StrokeShape="RoundRectangle 7"
+                            StrokeThickness="1.6"
+                            VerticalOptions="Center"
+                            WidthRequest="22">
+                            <Border.Triggers>
+                                <DataTrigger
+                                    Binding="{Binding IsDone}"
+                                    TargetType="Border"
+                                    Value="True">
+                                    <Setter Property="StrokeThickness" Value="0" />
+                                </DataTrigger>
+                            </Border.Triggers>
+                            <Path
+                                Data="M5 12l5 5L19 7"
+                                HeightRequest="13"
+                                IsVisible="{Binding IsDone}"
+                                Stroke="{DynamicResource Surface}"
+                                StrokeThickness="2.6"
+                                Style="{StaticResource StrokeIcon}"
+                                WidthRequest="13" />
+                        </Border>
+                        <Label
+                            Grid.Column="1"
+                            FontFamily="HankenMedium"
+                            FontSize="15"
+                            Text="{Binding Title}"
+                            VerticalOptions="Center">
+                            <Label.Triggers>
+                                <DataTrigger
+                                    Binding="{Binding IsDone}"
+                                    TargetType="Label"
+                                    Value="True">
+                                    <Setter Property="TextDecorations" Value="Strikethrough" />
+                                    <Setter Property="TextColor" Value="{DynamicResource TextFaint}" />
+                                </DataTrigger>
+                            </Label.Triggers>
+                        </Label>
+                        <Label
+                            Grid.Column="2"
+                            Style="{StaticResource Caption}"
+                            Text="{Binding Meta}"
+                            VerticalOptions="Center" />
+                        <BoxView
+                            Grid.Row="1"
+                            Grid.ColumnSpan="3"
+                            HeightRequest="1"
+                            Color="{DynamicResource Divider}" />
+                    </Grid>
                 </DataTemplate>
             </CollectionView.ItemTemplate>
+
             <CollectionView.EmptyView>
                 <Label
                     Margin="24"
                     HorizontalTextAlignment="Center"
                     Style="{StaticResource Caption}"
-                    Text="Esta lista está vacía." />
+                    Text="Esta lista está vacía. Escribe arriba o díselo a Nido." />
             </CollectionView.EmptyView>
+
+            <CollectionView.Footer>
+                <BoxView HeightRequest="24" Color="Transparent" />
+            </CollectionView.Footer>
         </CollectionView>
     </Grid>
 </ContentPage>

@@ -1,94 +1,256 @@
 <?xml version="1.0" encoding="utf-8" ?>
+<!-- Perfil: el día en números, apariencia, asistente (clave de Gemini) y privacidad. -->
 <ContentPage
     x:Class="Nido.App.Views.SettingsPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:controls="clr-namespace:Nido.App.Controls"
     xmlns:vm="clr-namespace:Nido.App.ViewModels"
-    Title="Ajustes"
-    x:DataType="vm:SettingsViewModel"
-    Shell.NavBarIsVisible="True"
-    Shell.TabBarIsVisible="False">
+    Title="Perfil"
+    x:DataType="vm:SettingsViewModel">
 
-    <ScrollView>
-        <VerticalStackLayout Padding="24,16,24,32" Spacing="16">
-            <VerticalStackLayout Spacing="4">
-                <Label Style="{StaticResource Eyebrow}" Text="Asistente" />
-                <Label Style="{StaticResource ScreenTitle}" Text="Gemini" />
-            </VerticalStackLayout>
+    <Grid>
+        <ScrollView>
+            <VerticalStackLayout Padding="20,28,20,130" Spacing="14">
 
-            <Label Style="{StaticResource Body}" Text="Con una clave de Gemini, Nido entiende frases libres: varias tareas a la vez, fechas como «el viernes» y la lista correcta. Sin clave sigue funcionando con reglas locales." />
-
-            <!-- Estado -->
-            <Border Style="{StaticResource Card}">
-                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                <!-- Encabezado -->
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
                     <Border
-                        BackgroundColor="{StaticResource TextMuted}"
-                        HeightRequest="12"
+                        BackgroundColor="{DynamicResource InverseBackground}"
+                        HeightRequest="60"
                         StrokeShape="Ellipse"
-                        VerticalOptions="Center"
-                        WidthRequest="12">
-                        <Border.Triggers>
-                            <DataTrigger
-                                Binding="{Binding IsConfigured}"
-                                TargetType="Border"
-                                Value="True">
-                                <Setter Property="BackgroundColor" Value="{StaticResource Teal}" />
-                            </DataTrigger>
-                        </Border.Triggers>
+                        WidthRequest="60">
+                        <Label
+                            FontFamily="Serif"
+                            FontSize="30"
+                            HorizontalOptions="Center"
+                            Text="{Binding AvatarInitial}"
+                            TextColor="{DynamicResource InverseText}"
+                            VerticalOptions="Center" />
                     </Border>
-                    <Label
+                    <VerticalStackLayout
                         Grid.Column="1"
-                        Style="{StaticResource Body}"
-                        Text="{Binding StatusText}"
-                        VerticalOptions="Center" />
+                        Spacing="0"
+                        VerticalOptions="Center">
+                        <Label
+                            FontFamily="Serif"
+                            FontSize="34"
+                            Text="{Binding UserName}" />
+                        <Label Style="{StaticResource Caption}" Text="Tu perfil en Nido" />
+                    </VerticalStackLayout>
                 </Grid>
-            </Border>
 
-            <!-- Pegar la clave -->
-            <Border Padding="16,4,6,4" Style="{StaticResource Card}">
-                <Grid ColumnDefinitions="*,Auto">
-                    <Entry
-                        IsPassword="True"
-                        IsSpellCheckEnabled="False"
-                        IsTextPredictionEnabled="False"
-                        Placeholder="Pega aquí tu clave de API"
-                        ReturnCommand="{Binding SaveKeyCommand}"
-                        ReturnType="Done"
-                        Text="{Binding KeyDraft}" />
-                    <Button
-                        Grid.Column="1"
-                        Command="{Binding SaveKeyCommand}"
-                        Text="Guardar" />
-                </Grid>
-            </Border>
+                <!-- Tu día con Nido -->
+                <Border Margin="0,6,0,0" Style="{StaticResource HeroCard}">
+                    <VerticalStackLayout Spacing="14">
+                        <HorizontalStackLayout Spacing="10">
+                            <Ellipse
+                                Fill="{StaticResource MiniOrbBrush}"
+                                HeightRequest="26"
+                                WidthRequest="26" />
+                            <Label
+                                Style="{StaticResource Eyebrow}"
+                                Text="Tu día con Nido"
+                                TextColor="{DynamicResource HeroMuted}"
+                                VerticalOptions="Center" />
+                        </HorizontalStackLayout>
+                        <Grid ColumnDefinitions="*,*,*">
+                            <VerticalStackLayout>
+                                <Label
+                                    FontFamily="Serif"
+                                    FontSize="34"
+                                    Text="{Binding DoneTodayText}"
+                                    TextColor="{DynamicResource HeroText}" />
+                                <Label
+                                    FontSize="12"
+                                    Text="hechas hoy"
+                                    TextColor="{DynamicResource HeroMuted}" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="1">
+                                <Label
+                                    FontFamily="Serif"
+                                    FontSize="34"
+                                    Text="{Binding PendingTodayText}"
+                                    TextColor="{DynamicResource HeroText}" />
+                                <Label
+                                    FontSize="12"
+                                    Text="pendientes hoy"
+                                    TextColor="{DynamicResource HeroMuted}" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="2">
+                                <Label
+                                    FontFamily="Serif"
+                                    FontSize="34"
+                                    Text="{Binding AnytimeText}"
+                                    TextColor="{DynamicResource HeroText}" />
+                                <Label
+                                    FontSize="12"
+                                    Text="sin fecha"
+                                    TextColor="{DynamicResource HeroMuted}" />
+                            </VerticalStackLayout>
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
 
-            <Label
-                IsVisible="{Binding HasError}"
-                Style="{StaticResource Caption}"
-                Text="{Binding ErrorText}"
-                TextColor="{StaticResource Danger}" />
+                <!-- Apariencia -->
+                <Label Margin="4,14,0,0" Style="{StaticResource Eyebrow}" Text="Apariencia" />
+                <Border Style="{StaticResource Card}">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label
+                            Style="{StaticResource BodyStrong}"
+                            Text="Tema"
+                            VerticalOptions="Center" />
+                        <HorizontalStackLayout
+                            Grid.Column="1"
+                            BindableLayout.ItemsSource="{Binding ThemeOptions}"
+                            Spacing="6">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="vm:ChoiceViewModel">
+                                    <Border HeightRequest="34" Style="{StaticResource Chip}">
+                                        <Border.GestureRecognizers>
+                                            <TapGestureRecognizer Command="{Binding SelectCommand}" />
+                                        </Border.GestureRecognizers>
+                                        <Border.Triggers>
+                                            <DataTrigger
+                                                Binding="{Binding IsSelected}"
+                                                TargetType="Border"
+                                                Value="True">
+                                                <Setter Property="BackgroundColor" Value="{DynamicResource InverseBackground}" />
+                                                <Setter Property="Stroke" Value="{DynamicResource InverseBackground}" />
+                                            </DataTrigger>
+                                        </Border.Triggers>
+                                        <Label
+                                            FontSize="13"
+                                            Style="{StaticResource ChipLabel}"
+                                            Text="{Binding Text}">
+                                            <Label.Triggers>
+                                                <DataTrigger
+                                                    Binding="{Binding IsSelected}"
+                                                    TargetType="Label"
+                                                    Value="True">
+                                                    <Setter Property="TextColor" Value="{DynamicResource InverseText}" />
+                                                </DataTrigger>
+                                            </Label.Triggers>
+                                        </Label>
+                                    </Border>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </HorizontalStackLayout>
+                    </Grid>
+                </Border>
 
-            <HorizontalStackLayout Spacing="8">
-                <Button
-                    Command="{Binding OpenApiKeyPageCommand}"
-                    Style="{StaticResource GhostButton}"
-                    Text="Obtener una clave" />
-                <Button
-                    Command="{Binding RemoveKeyCommand}"
-                    IsVisible="{Binding HasUserKey}"
-                    Style="{StaticResource GhostButton}"
-                    Text="Borrar mi clave" />
-            </HorizontalStackLayout>
+                <!-- Avisos -->
+                <Label Margin="4,14,0,0" Style="{StaticResource Eyebrow}" Text="Avisos" />
+                <Border Style="{StaticResource Card}">
+                    <VerticalStackLayout Spacing="8">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                                <Label Style="{StaticResource BodyStrong}" Text="Recordatorios" />
+                                <Label Style="{StaticResource Caption}" Text="Una notificación a la hora de cada tarea" />
+                            </VerticalStackLayout>
+                            <Switch
+                                Grid.Column="1"
+                                IsToggled="{Binding RemindersEnabled}"
+                                OnColor="{StaticResource Orange}"
+                                SemanticProperties.Description="Recordatorios"
+                                VerticalOptions="Center" />
+                        </Grid>
+                        <Label
+                            IsVisible="{Binding HasRemindersNote}"
+                            Style="{StaticResource Caption}"
+                            Text="{Binding RemindersNote}"
+                            TextColor="{StaticResource OrangeDeep}" />
+                    </VerticalStackLayout>
+                </Border>
 
-            <!-- Privacidad -->
-            <Border Style="{StaticResource Card}">
-                <VerticalStackLayout Spacing="8">
-                    <Label Style="{StaticResource SectionHeader}" Text="Privacidad" />
-                    <Label Style="{StaticResource Caption}" Text="• La clave que pegas se guarda cifrada en este teléfono (Android Keystore), no se incluye en respaldos y tiene prioridad sobre la que trae la app. Al borrarla se vuelve a usar la de la app, si hay." />
-                    <Label Style="{StaticResource Caption}" Text="• Con Gemini activo, cada frase que dices o escribes a Nido se envía a Google para interpretarla, junto con los nombres de tus listas y la fecha de hoy. Tus tareas e historial no salen del teléfono." />
-                    <Label Style="{StaticResource Caption}" Text="• Si Gemini no responde (sin conexión o sin cuota), Nido usa las reglas locales." />
-                </VerticalStackLayout>
-            </Border>
-        </VerticalStackLayout>
-    </ScrollView>
+                <!-- Voz y asistente -->
+                <Label Margin="4,14,0,0" Style="{StaticResource Eyebrow}" Text="Voz y asistente" />
+                <Border Style="{StaticResource Card}">
+                    <VerticalStackLayout Spacing="12">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                            <Ellipse
+                                Fill="{DynamicResource TextFaint}"
+                                HeightRequest="10"
+                                VerticalOptions="Center"
+                                WidthRequest="10">
+                                <Ellipse.Triggers>
+                                    <DataTrigger
+                                        Binding="{Binding IsConfigured}"
+                                        TargetType="Ellipse"
+                                        Value="True">
+                                        <Setter Property="Fill" Value="{DynamicResource Success}" />
+                                    </DataTrigger>
+                                </Ellipse.Triggers>
+                            </Ellipse>
+                            <Label
+                                Grid.Column="1"
+                                Style="{StaticResource BodyStrong}"
+                                Text="{Binding StatusText}"
+                                VerticalOptions="Center" />
+                        </Grid>
+
+                        <Label Style="{StaticResource Caption}" Text="Con una clave de Gemini, Nido entiende frases libres: varias tareas a la vez, fechas como «el viernes» y la lista correcta. Sin clave sigue funcionando con reglas locales." />
+
+                        <Border
+                            Padding="16,0,6,0"
+                            BackgroundColor="{DynamicResource PageBackground}"
+                            HeightRequest="50"
+                            Stroke="{DynamicResource StrokeStrong}"
+                            StrokeShape="RoundRectangle 25"
+                            StrokeThickness="1">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <Entry
+                                    IsPassword="True"
+                                    IsSpellCheckEnabled="False"
+                                    IsTextPredictionEnabled="False"
+                                    Placeholder="Pega aquí tu clave de API"
+                                    ReturnCommand="{Binding SaveKeyCommand}"
+                                    ReturnType="Done"
+                                    Text="{Binding KeyDraft}"
+                                    VerticalOptions="Center" />
+                                <Button
+                                    Grid.Column="1"
+                                    Command="{Binding SaveKeyCommand}"
+                                    HeightRequest="38"
+                                    MinimumHeightRequest="38"
+                                    Padding="14,0"
+                                    Text="Guardar"
+                                    VerticalOptions="Center" />
+                            </Grid>
+                        </Border>
+
+                        <Label
+                            IsVisible="{Binding HasError}"
+                            Style="{StaticResource Caption}"
+                            Text="{Binding ErrorText}"
+                            TextColor="{DynamicResource AccentText}" />
+
+                        <HorizontalStackLayout Spacing="8">
+                            <Button
+                                Command="{Binding OpenApiKeyPageCommand}"
+                                Style="{StaticResource GhostButton}"
+                                Text="Obtener una clave" />
+                            <Button
+                                Command="{Binding RemoveKeyCommand}"
+                                IsVisible="{Binding HasUserKey}"
+                                Style="{StaticResource GhostButton}"
+                                Text="Borrar mi clave" />
+                        </HorizontalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- Privacidad -->
+                <Label Margin="4,14,0,0" Style="{StaticResource Eyebrow}" Text="Privacidad" />
+                <Border Style="{StaticResource Card}">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Style="{StaticResource Caption}" Text="• La clave que pegas se guarda cifrada en este teléfono (Android Keystore), no se incluye en respaldos y tiene prioridad sobre la que trae la app. Al borrarla se vuelve a usar la de la app, si hay." />
+                        <Label Style="{StaticResource Caption}" Text="• Con Gemini activo, cada frase que dices o escribes a Nido se envía a Google para interpretarla, junto con los nombres de tus listas y la fecha de hoy. Tus tareas e historial no salen del teléfono." />
+                        <Label Style="{StaticResource Caption}" Text="• Si Gemini no responde (sin conexión o sin cuota), Nido usa las reglas locales." />
+                    </VerticalStackLayout>
+                </Border>
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <controls:BottomNav Current="profile" />
+    </Grid>
 </ContentPage>

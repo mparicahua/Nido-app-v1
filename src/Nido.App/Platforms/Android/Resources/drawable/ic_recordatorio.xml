@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icono de la notificación de recordatorio: una campana (Android lo pinta de un solo color). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12,22a2.5,2.5 0,0 0,2.45 -2h-4.9A2.5,2.5 0,0 0,12 22zM18.5,16.5V11c0,-3.1 -2.1,-5.7 -5,-6.4V4a1.5,1.5 0,0 0,-3 0v0.6c-2.9,0.7 -5,3.3 -5,6.4v5.5L4,18v1h16v-1z" />
+</vector>

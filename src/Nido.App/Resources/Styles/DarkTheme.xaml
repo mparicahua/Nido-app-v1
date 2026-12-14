@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!-- Tema oscuro: casi negro con un toque violeta y el mismo acento naranja (diseño en docs/diseno). -->
+<ResourceDictionary
+    x:Class="Nido.App.Resources.Styles.DarkTheme"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
+
+    <!-- Superficies -->
+    <Color x:Key="PageBackground">#131117</Color>
+    <Color x:Key="Surface">#1D1A23</Color>
+    <Color x:Key="Stroke">#2C2833</Color>
+    <Color x:Key="StrokeStrong">#3A3542</Color>
+    <Color x:Key="Divider">#2C2833</Color>
+    <Color x:Key="CheckStroke">#5A5363</Color>
+
+    <!-- Texto -->
+    <Color x:Key="TextPrimary">#F1ECE4</Color>
+    <Color x:Key="TextSecondary">#CBC3D1</Color>
+    <Color x:Key="TextMuted">#A9A1B1</Color>
+    <Color x:Key="TextFaint">#8C8494</Color>
+    <Color x:Key="AccentText">#FF9B73</Color>
+    <Color x:Key="Success">#8FD17F</Color>
+
+    <!-- Elementos invertidos: día seleccionado, chip activo, burbuja del usuario -->
+    <Color x:Key="InverseBackground">#F1ECE4</Color>
+    <Color x:Key="InverseText">#16141B</Color>
+
+    <!-- Tarjeta "Resumen de Nido" -->
+    <Color x:Key="HeroBackground">#221E29</Color>
+    <Color x:Key="HeroStroke">#36313F</Color>
+    <Color x:Key="HeroText">#F1ECE4</Color>
+    <Color x:Key="HeroMuted">#CFC7D6</Color>
+
+    <!-- Cuadro del icono sobre las tarjetas pastel de las listas -->
+    <Color x:Key="IconTile">#14FFFFFF</Color>
+
+    <!-- Barra inferior -->
+    <Color x:Key="NavBackground">#221E29</Color>
+    <Color x:Key="NavStroke">#36313F</Color>
+    <Color x:Key="NavActive">#FBF8F2</Color>
+    <Color x:Key="NavInactive">#B3ABBA</Color>
+    <Color x:Key="FabText">#16141B</Color>
+
+    <LinearGradientBrush x:Key="NavFadeBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Offset="0" Color="#00131117" />
+        <GradientStop Offset="0.55" Color="#131117" />
+    </LinearGradientBrush>
+</ResourceDictionary>

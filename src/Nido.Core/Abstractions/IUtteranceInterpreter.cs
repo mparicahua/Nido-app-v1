@@ -8,22 +8,47 @@ namespace Nido.Core.Abstractions;
 public sealed record InterpretedTask(string Title, string? ListName = null, DateOnly? DueDate = null, TimeOnly? DueTime = null);
 
 /// <summary>Salida estructurada del intérprete: intención, tareas y consulta.</summary>
-/// <param name="Query">Término para <see cref="AssistantIntent.AskHistory"/> o <see cref="AssistantIntent.RecallMemory"/> ("aceite", "llaves").</param>
+/// <param name="Tasks">
+/// Tareas nuevas, cosas hechas o tareas a borrar. Para <see cref="AssistantIntent.EditTask"/>, un solo
+/// elemento con los valores nuevos (título vacío si el título no cambia).
+/// </param>
+/// <param name="Query">
+/// Término para <see cref="AssistantIntent.AskHistory"/> o <see cref="AssistantIntent.RecallMemory"/>
+/// ("aceite", "llaves"); para <see cref="AssistantIntent.EditTask"/>, la tarea que se cambia ("pan").
+/// </param>
 /// <param name="Memory">Texto a guardar para <see cref="AssistantIntent.SaveMemory"/>.</param>
+/// <param name="ListName">Lista consultada en <see cref="AssistantIntent.QueryPending"/> ("compras").</param>
+/// <param name="Day">Día consultado en <see cref="AssistantIntent.QueryPending"/> ("hoy", "mañana").</param>
+/// <param name="Reply">Respuesta libre para <see cref="AssistantIntent.Chat"/>.</param>
+/// <param name="Options">Respuestas cortas que el usuario podría elegir (para el chat).</param>
 public sealed record UtteranceInterpretation(
     AssistantIntent Intent,
     IReadOnlyList<InterpretedTask> Tasks,
     string? Query = null,
-    string? Memory = null)
+    string? Memory = null,
+    string? ListName = null,
+    DateOnly? Day = null,
+    string? Reply = null,
+    IReadOnlyList<string>? Options = null)
 {
     public static UtteranceInterpretation Unknown { get; } = new(AssistantIntent.Unknown, []);
 }
 
-/// <summary>Lo que el intérprete necesita saber para entender fechas y listas.</summary>
+/// <summary>Un intercambio de la conversación: lo que dijo el usuario y lo que respondió Nido.</summary>
+public sealed record ConversationTurn(string UserText, string ReplyText, DateTimeOffset At);
+
+/// <summary>Lo que el intérprete necesita saber para entender fechas, listas y referencias.</summary>
 /// <param name="Now">Momento actual.</param>
 /// <param name="TimeZone">Zona horaria del usuario (para "mañana", "el viernes").</param>
 /// <param name="ListNames">Listas existentes, para asignar las tareas a la correcta.</param>
-public sealed record InterpretationContext(DateTimeOffset Now, TimeZoneInfo TimeZone, IReadOnlyList<string> ListNames)
+/// <param name="RecentTurns">
+/// Lo último que se habló (por voz o por escrito), para entender "bórrala" o "y también huevos".
+/// </param>
+public sealed record InterpretationContext(
+    DateTimeOffset Now,
+    TimeZoneInfo TimeZone,
+    IReadOnlyList<string> ListNames,
+    IReadOnlyList<ConversationTurn>? RecentTurns = null)
 {
     public DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(Now, TimeZone).DateTime);
 }

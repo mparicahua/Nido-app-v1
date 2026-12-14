@@ -85,7 +85,16 @@ documentación, mensajes de excepción y nombres de pruebas descriptivos en **es
   `[RelayCommand]` para comandos.
 - Todas las páginas y plantillas declaran `x:DataType` (bindings compilados). Para comandos del
   ViewModel de la página dentro de una plantilla: `Source={RelativeSource AncestorType={x:Type vm:…}}, x:DataType=vm:…`.
-- Colores y estilos solo desde `Resources/Styles/Colors.xaml` y `Styles.xaml`; tema oscuro único.
+- Diseño en `docs/diseno/` (HTML y capturas). Temas claro y oscuro: los colores que cambian con el
+  tema viven en `Resources/Styles/LightTheme.xaml` y `DarkTheme.xaml` y se usan **siempre** con
+  `DynamicResource`; los fijos (naranja, orbe, pantalla de voz) en `Colors.xaml` con `StaticResource`.
+  `ThemeService` aplica la preferencia de Perfil (Claro, Oscuro o Auto). Nunca escribas colores
+  sueltos en las vistas; los colores de las listas salen de `CategoryPalette` (cinco familias).
+- Letras: `Hanken`/`HankenMedium`/`HankenSemiBold`/`HankenBold` para el texto y `Serif`/`SerifItalic`
+  (Instrument Serif) para titulares. Licencias en `docs/licencias/fuentes-OFL.txt`.
+- Iconos: trazos `Path` con el estilo `StrokeIcon` (datos de 24 × 24 del diseño), no imágenes.
+- La barra inferior es `Controls/BottomNav` (la de Shell va oculta): cada pantalla principal la
+  pone al final de su `Grid` con `Current="today|lists|profile"`.
 - Las páginas reciben su ViewModel por constructor y cargan datos en `OnAppearing`.
 - Los ViewModels esperan `AppInitializer.EnsureInitializedAsync()` antes de leer datos.
 
@@ -103,9 +112,16 @@ documentación, mensajes de excepción y nombres de pruebas descriptivos en **es
 - Gemini solo traduce la frase a `UtteranceInterpretation`: la lógica (qué guardar, qué responder)
   vive en Core. Una intención nueva = valor en `AssistantIntent` + esquema en `GeminiProtocol` +
   regla local + pruebas.
-- Tareas nuevas y cosas hechas **no se guardan desde el asistente**: se devuelven como
+- Tareas nuevas, cosas hechas, cambios y borrados **no se guardan desde el asistente**: se devuelven como
   `TaskProposal`, se confirman en `ConfirmTasksPage` y se aplican con `ApplyTaskProposalUseCase`.
+- `AssistantReply.Blocks` lleva lo que el chat muestra bajo el texto: `ChecklistBlock` (casillas
+  que completan o reabren tareas) y `OptionsBlock` (respuestas que se tocan). La voz solo lee el texto,
+  así que el texto debe bastar por sí solo.
 - JSON con `JsonNode`/`JsonDocument` (nada de serialización por reflexión: el APK se recorta).
+- **Un solo cerebro**: el chat y la voz usan el mismo `IAssistant`. La voz solo convierte voz↔texto
+  (`VoiceTurnUseCase`). `ConversationMemory` (Core, singleton) guarda las últimas frases para que
+  Gemini entienda referencias («bórrala», «la de ayer»); `ConversationService` (App, singleton)
+  guarda los mensajes que muestran las dos pantallas. No crees otra lista de mensajes por pantalla.
 
 **Pruebas**
 - Nombre: `Metodo_Escenario` o una frase que describa el comportamiento.
@@ -120,12 +136,17 @@ documentación, mensajes de excepción y nombres de pruebas descriptivos en **es
 
 - **Sin claves ni secretos en el código ni en el repo** (Supabase, Gemini, keystores). La clave de
   Gemini por defecto llega al compilar desde la variable `NIDO_GEMINI_API_KEY` (en CI, el secreto
-  `GEMINI_API_KEY`) como `AssemblyMetadata`; la del usuario (Ajustes, `SecureStorage`) tiene
+  `GEMINI_API_KEY`) como `AssemblyMetadata`; la del usuario (Perfil, `SecureStorage`) tiene
   prioridad. Sin la variable, todo compila y funciona con reglas locales.
 - Sin sincronización todavía: el plan está en `docs/arquitectura.md` §7; respeta `is_dirty`,
   `updated_at` y el borrado lógico para no romperlo.
-- Permisos del manifiesto: `RECORD_AUDIO` (voz) e `INTERNET` (solo para Gemini). No agregues
-  otros hasta que se usen.
+- Permisos del manifiesto: `RECORD_AUDIO` (voz), `INTERNET` (solo para Gemini) y, para los avisos,
+  `POST_NOTIFICATIONS`, `SCHEDULE_EXACT_ALARM` y `RECEIVE_BOOT_COMPLETED`. No agregues otros hasta
+  que se usen.
+- Avisos: `SyncRemindersUseCase` (Core) calcula qué avisar e `IReminderScheduler` los programa
+  (`Platforms/Android/Reminders`: `AlarmManager` + notificación). `ReminderService` (App) los
+  sincroniza al abrir y al salir de la app, y después de confirmar tareas. Si cambias tareas desde
+  otro lugar, no hace falta sincronizar a mano: al salir de la app se reprograma todo.
 
 ## CI
 

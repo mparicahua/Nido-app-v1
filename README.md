@@ -14,15 +14,16 @@ Nido recuerda lo que haces para poder responder preguntas como *"¿ya compré ac
   `App` (MAUI + MVVM) y `Tests` (xUnit).
 - Modelo de datos listo para sincronizar con Supabase: UUID v7, auditoría de fechas, borrado
   lógico, outbox local e historial de tareas hechas.
-- Pantallas **Hoy**, **Hablar con Nido**, **Listas** y **Asistente** con datos de ejemplo, barra
-  inferior y orbe animado con SkiaSharp.
+- Pantallas **Hoy**, **Hablar con Nido**, **Listas**, **Nido (chat)** y **Perfil** con el diseño de
+  `docs/diseno/`: temas claro y oscuro, Hanken Grotesk e Instrument Serif, barra inferior con el
+  micrófono al centro y orbe animado con SkiaSharp.
 - CI con GitHub Actions: pruebas + compilación del APK en cada push y pull request.
 - **Voz real**: reconocimiento nativo de Android con texto parcial y orbe animado por el nivel de
   tu voz; Nido responde en voz alta en español.
 - **Gemini** interpreta lo que dices (JSON estructurado: intención, tareas, consulta) y Nido
   muestra "Entendí N tareas" para confirmar antes de guardar. "Ya compré aceite" registra lo hecho
   hoy. Sin clave, Nido sigue funcionando con reglas locales.
-- **Ajustes**: la app puede traer una clave de Gemini incluida al compilar (secreto de CI) y puedes
+- **Perfil**: la app puede traer una clave de Gemini incluida al compilar (secreto de CI) y puedes
   reemplazarla pegando la tuya, que se guarda cifrada en el teléfono (`SecureStorage`). No hay
   claves en el repo.
 
@@ -57,7 +58,7 @@ También puedes descargar el APK generado por CI desde la pestaña **Actions** (
 - **En el APK del CI:** crea el secreto de repositorio `GEMINI_API_KEY` (Settings → Secrets and
   variables → Actions). El CI lo incrusta como clave por defecto. Sin el secreto, compila igual.
 - **En local:** `export NIDO_GEMINI_API_KEY=…` antes de compilar.
-- **En la app:** toca el engranaje de **Hablar** o **Asistente** y pega tu clave en **Ajustes**
+- **En la app:** abre **Perfil** en la barra inferior y pega tu clave en **Voz y asistente**
   (se crea en [Google AI Studio](https://aistudio.google.com/apikey)). Queda cifrada en el
   teléfono y tiene prioridad sobre la de compilación.
 

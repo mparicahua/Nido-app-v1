@@ -18,13 +18,13 @@ public sealed class OrbRenderer
 
     private static readonly SKColor[] CoreColors =
     [
-        SKColor.Parse("#FFE9C7"),
-        SKColor.Parse("#F2A65A"),
-        SKColor.Parse("#E8735A"),
-        SKColor.Parse("#9A5BD9"),
+        SKColor.Parse("#FFE0CC"),
+        SKColor.Parse("#F2703F"),
+        SKColor.Parse("#6A4BE0"),
+        SKColor.Parse("#2B2350"),
     ];
 
-    private static readonly float[] CoreStops = [0f, 0.38f, 0.72f, 1f];
+    private static readonly float[] CoreStops = [0f, 0.4f, 0.82f, 1f];
 
     private OrbParameters _current = OrbParameters.For(OrbState.Idle);
     private double _lastSeconds = double.NaN;

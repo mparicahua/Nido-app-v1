@@ -8,6 +8,7 @@ using Nido.Core.UseCases.Assistant;
 using Nido.Core.UseCases.History;
 using Nido.Core.UseCases.Lists;
 using Nido.Core.UseCases.Memories;
+using Nido.Core.UseCases.Reminders;
 using Nido.Core.UseCases.Settings;
 using Nido.Core.UseCases.Tasks;
 using Nido.Core.UseCases.Voice;
@@ -27,8 +28,13 @@ public static class MauiProgram
             .UseSkiaSharp()
             .ConfigureFonts(fonts =>
             {
-                fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");
-                fonts.AddFont("OpenSans-Semibold.ttf", "OpenSansSemibold");
+                // Diseño de Nido: Hanken Grotesk para el texto e Instrument Serif para los titulares.
+                fonts.AddFont("HankenGrotesk-Regular.ttf", "Hanken");
+                fonts.AddFont("HankenGrotesk-Medium.ttf", "HankenMedium");
+                fonts.AddFont("HankenGrotesk-SemiBold.ttf", "HankenSemiBold");
+                fonts.AddFont("HankenGrotesk-Bold.ttf", "HankenBold");
+                fonts.AddFont("InstrumentSerif-Regular.ttf", "Serif");
+                fonts.AddFont("InstrumentSerif-Italic.ttf", "SerifItalic");
             });
 
 #if DEBUG
@@ -54,6 +60,7 @@ public static class MauiProgram
         services.AddTransient<ReopenTaskUseCase>();
         services.AddTransient<DeleteTaskUseCase>();
         services.AddTransient<GetTodayUseCase>();
+        services.AddTransient<GetWeekUseCase>();
         services.AddTransient<CreateListUseCase>();
         services.AddTransient<GetListsOverviewUseCase>();
         services.AddTransient<GetListDetailUseCase>();
@@ -65,8 +72,10 @@ public static class MauiProgram
         services.AddTransient<VoiceTurnUseCase>();
         services.AddTransient<ApplyTaskProposalUseCase>();
         services.AddTransient<ManageApiKeyUseCase>();
+        services.AddTransient<SyncRemindersUseCase>();
 
         // Entiende con Gemini (IUtteranceInterpreter, en Infrastructure) o con reglas locales si no hay clave.
+        services.AddSingleton<ConversationMemory>();
         services.AddTransient<IAssistant, NidoAssistant>();
         return services;
     }
@@ -74,8 +83,12 @@ public static class MauiProgram
     private static IServiceCollection AddNidoPresentation(this IServiceCollection services)
     {
         services.AddSingleton<AppInitializer>();
+        services.AddSingleton(Preferences.Default);
+        services.AddSingleton<ThemeService>();
         services.AddSingleton<IDialogService, ShellDialogService>();
         services.AddSingleton<INavigationService, ShellNavigationService>();
+        services.AddSingleton<ConversationService>();
+        services.AddTransient<ReminderService>();
         services.AddSingleton(Launcher.Default);
 
         // La clave de Gemini la pega el usuario en Ajustes y se guarda cifrada en el teléfono.
@@ -89,6 +102,13 @@ public static class MauiProgram
         services.AddSingleton<ISpeechInput, UnsupportedSpeechInput>();
 #endif
         services.AddSingleton<ISpeechOutput, MauiSpeechOutput>();
+
+        // Avisos a la hora de cada tarea: AlarmManager y notificaciones de Android.
+#if ANDROID
+        services.AddSingleton<IReminderScheduler, Nido.App.Reminders.AndroidReminderScheduler>();
+#else
+        services.AddSingleton<IReminderScheduler, NoReminderScheduler>();
+#endif
 
         services.AddTransient<TodayViewModel>();
         services.AddTransient<TalkViewModel>();

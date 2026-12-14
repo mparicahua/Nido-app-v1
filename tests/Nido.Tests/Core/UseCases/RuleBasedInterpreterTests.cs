@@ -120,4 +120,104 @@ public class RuleBasedInterpreterTests
     [InlineData("   ")]
     public void FrasesDesconocidas(string text) =>
         Assert.Equal(AssistantIntent.Unknown, Interpret(text).Intent);
+
+    // --- Pendientes, cambios y borrados ---
+
+    [Theory]
+    [InlineData("¿Qué tengo en compras?", "Compras")]
+    [InlineData("que me falta en la casa", "Casa")]
+    [InlineData("¿Qué tengo pendiente en la lista de trabajo para hoy?", "Trabajo")]
+    public void QueTengoEnUnaLista(string text, string list)
+    {
+        var result = Interpret(text);
+
+        Assert.Equal(AssistantIntent.QueryPending, result.Intent);
+        Assert.Equal(list, result.ListName);
+        Assert.Null(result.Day);
+    }
+
+    [Fact]
+    public void QueTengoEnUnaListaQueNoExiste_DevuelveElNombre()
+    {
+        var result = Interpret("¿qué tengo en ferretería?");
+
+        Assert.Equal(AssistantIntent.QueryPending, result.Intent);
+        Assert.Equal("ferretería", result.ListName);
+    }
+
+    [Theory]
+    [InlineData("¿Qué tengo hoy?", 0)]
+    [InlineData("que tengo que hacer mañana", 1)]
+    [InlineData("Qué tengo pasado mañana", 2)]
+    public void QueTengoUnDia(string text, int days)
+    {
+        var result = Interpret(text);
+
+        Assert.Equal(AssistantIntent.QueryPending, result.Intent);
+        Assert.Equal(Today.AddDays(days), result.Day);
+        Assert.Null(result.ListName);
+    }
+
+    [Theory]
+    [InlineData("¿Qué me falta?")]
+    [InlineData("mis pendientes")]
+    public void QueMeFalta_EsTodoLoPendiente(string text)
+    {
+        var result = Interpret(text);
+
+        Assert.Equal(AssistantIntent.QueryPending, result.Intent);
+        Assert.Null(result.ListName);
+        Assert.Null(result.Day);
+    }
+
+    [Fact]
+    public void BorraVariasDeUnaLista()
+    {
+        var result = Interpret("quita el pan y los huevos de compras");
+
+        Assert.Equal(AssistantIntent.DeleteTasks, result.Intent);
+        Assert.Equal(["pan", "huevos"], result.Tasks.Select(t => t.Title));
+        Assert.All(result.Tasks, t => Assert.Equal("Compras", t.ListName));
+    }
+
+    [Fact]
+    public void BorraLaTareaDe()
+    {
+        var result = Interpret("Borra la tarea de llamar al dentista");
+
+        Assert.Equal(AssistantIntent.DeleteTasks, result.Intent);
+        Assert.Equal("llamar al dentista", Assert.Single(result.Tasks).Title);
+    }
+
+    [Fact]
+    public void CambiaPor_RenombraLaTarea()
+    {
+        var result = Interpret("cambia pan por pan integral");
+
+        Assert.Equal(AssistantIntent.EditTask, result.Intent);
+        Assert.Equal("pan", result.Query);
+        Assert.Equal("Pan integral", Assert.Single(result.Tasks).Title);
+    }
+
+    [Fact]
+    public void MuevePara_CambiaLaFecha()
+    {
+        var result = Interpret("mueve el dentista para mañana");
+
+        Assert.Equal(AssistantIntent.EditTask, result.Intent);
+        Assert.Equal("dentista", result.Query);
+        var change = Assert.Single(result.Tasks);
+        Assert.Equal(string.Empty, change.Title);
+        Assert.Equal(Today.AddDays(1), change.DueDate);
+    }
+
+    [Fact]
+    public void PasaA_CambiaLaLista()
+    {
+        var result = Interpret("pasa la leche a casa");
+
+        Assert.Equal(AssistantIntent.EditTask, result.Intent);
+        Assert.Equal("leche", result.Query);
+        Assert.Equal("Casa", Assert.Single(result.Tasks).ListName);
+    }
 }

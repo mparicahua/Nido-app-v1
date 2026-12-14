@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="UTF-8" ?>
+<!--
+    Estilos de Nido. Los colores que cambian con el tema se toman con DynamicResource
+    (LightTheme.xaml / DarkTheme.xaml); los fijos, con StaticResource (Colors.xaml).
+    Letras: Hanken Grotesk para el texto e Instrument Serif para los titulares.
+-->
 <ResourceDictionary
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
@@ -6,39 +11,38 @@
     <!-- ===== Estilos implícitos ===== -->
 
     <Style ApplyToDerivedTypes="True" TargetType="Page">
-        <Setter Property="BackgroundColor" Value="{StaticResource Background}" />
+        <Setter Property="BackgroundColor" Value="{DynamicResource PageBackground}" />
         <Setter Property="Padding" Value="0" />
     </Style>
 
-    <Style TargetType="Shell" ApplyToDerivedTypes="True">
-        <Setter Property="Shell.BackgroundColor" Value="{StaticResource Background}" />
-        <Setter Property="Shell.ForegroundColor" Value="{StaticResource TextPrimary}" />
-        <Setter Property="Shell.TitleColor" Value="{StaticResource TextPrimary}" />
+    <Style ApplyToDerivedTypes="True" TargetType="Shell">
+        <Setter Property="Shell.BackgroundColor" Value="{DynamicResource PageBackground}" />
+        <Setter Property="Shell.ForegroundColor" Value="{DynamicResource TextPrimary}" />
+        <Setter Property="Shell.TitleColor" Value="{DynamicResource TextPrimary}" />
         <Setter Property="Shell.NavBarHasShadow" Value="False" />
-        <Setter Property="Shell.TabBarBackgroundColor" Value="{StaticResource Surface}" />
-        <Setter Property="Shell.TabBarForegroundColor" Value="{StaticResource Amber}" />
-        <Setter Property="Shell.TabBarTitleColor" Value="{StaticResource Amber}" />
-        <Setter Property="Shell.TabBarUnselectedColor" Value="{StaticResource TextMuted}" />
+        <Setter Property="Shell.NavBarIsVisible" Value="False" />
+        <!-- La barra inferior es propia (Controls/BottomNav), con el micrófono al centro. -->
+        <Setter Property="Shell.TabBarIsVisible" Value="False" />
     </Style>
 
     <Style TargetType="Label">
-        <Setter Property="TextColor" Value="{StaticResource TextPrimary}" />
-        <Setter Property="FontFamily" Value="OpenSansRegular" />
+        <Setter Property="TextColor" Value="{DynamicResource TextPrimary}" />
+        <Setter Property="FontFamily" Value="Hanken" />
         <Setter Property="FontSize" Value="15" />
     </Style>
 
     <Style TargetType="Border">
-        <Setter Property="Stroke" Value="{StaticResource Stroke}" />
+        <Setter Property="Stroke" Value="{DynamicResource Stroke}" />
         <Setter Property="StrokeThickness" Value="0" />
-        <Setter Property="BackgroundColor" Value="{StaticResource Surface}" />
+        <Setter Property="BackgroundColor" Value="Transparent" />
         <Setter Property="StrokeShape" Value="RoundRectangle 20" />
     </Style>
 
     <Style TargetType="Button">
-        <Setter Property="TextColor" Value="{StaticResource TextOnAccent}" />
-        <Setter Property="BackgroundColor" Value="{StaticResource Amber}" />
-        <Setter Property="FontFamily" Value="OpenSansSemibold" />
-        <Setter Property="FontSize" Value="15" />
+        <Setter Property="TextColor" Value="{DynamicResource InverseText}" />
+        <Setter Property="BackgroundColor" Value="{DynamicResource InverseBackground}" />
+        <Setter Property="FontFamily" Value="HankenSemiBold" />
+        <Setter Property="FontSize" Value="14" />
         <Setter Property="CornerRadius" Value="22" />
         <Setter Property="Padding" Value="18,10" />
         <Setter Property="MinimumHeightRequest" Value="44" />
@@ -46,83 +50,163 @@
     </Style>
 
     <Style TargetType="Entry">
-        <Setter Property="TextColor" Value="{StaticResource TextPrimary}" />
-        <Setter Property="PlaceholderColor" Value="{StaticResource TextMuted}" />
+        <Setter Property="TextColor" Value="{DynamicResource TextPrimary}" />
+        <Setter Property="PlaceholderColor" Value="{DynamicResource TextMuted}" />
         <Setter Property="BackgroundColor" Value="Transparent" />
-        <Setter Property="FontFamily" Value="OpenSansRegular" />
+        <Setter Property="FontFamily" Value="Hanken" />
         <Setter Property="FontSize" Value="15" />
         <Setter Property="MinimumHeightRequest" Value="44" />
     </Style>
 
     <Style TargetType="CheckBox">
-        <Setter Property="Color" Value="{StaticResource Amber}" />
+        <Setter Property="Color" Value="{DynamicResource TextPrimary}" />
         <Setter Property="MinimumHeightRequest" Value="44" />
         <Setter Property="MinimumWidthRequest" Value="44" />
     </Style>
 
+    <Style TargetType="Switch">
+        <Setter Property="OnColor" Value="{StaticResource Orange}" />
+        <Setter Property="ThumbColor" Value="{DynamicResource Surface}" />
+    </Style>
+
     <Style TargetType="ProgressBar">
-        <Setter Property="ProgressColor" Value="{StaticResource Amber}" />
-        <Setter Property="BackgroundColor" Value="{StaticResource SurfaceRaised}" />
+        <Setter Property="ProgressColor" Value="{DynamicResource AccentText}" />
+        <Setter Property="BackgroundColor" Value="{DynamicResource Stroke}" />
     </Style>
 
     <Style TargetType="RefreshView">
-        <Setter Property="RefreshColor" Value="{StaticResource Amber}" />
-        <Setter Property="BackgroundColor" Value="{StaticResource Background}" />
+        <Setter Property="RefreshColor" Value="{StaticResource Orange}" />
+        <Setter Property="BackgroundColor" Value="{DynamicResource PageBackground}" />
     </Style>
 
-    <!-- ===== Estilos con nombre ===== -->
+    <Style TargetType="ActivityIndicator">
+        <Setter Property="Color" Value="{StaticResource Orange}" />
+    </Style>
+
+    <!-- ===== Texto ===== -->
+
+    <!-- Titular grande en serif: "Hoy tienes 5 cosas…", "Tus listas". -->
+    <Style x:Key="DisplayTitle" TargetType="Label">
+        <Setter Property="FontFamily" Value="Serif" />
+        <Setter Property="FontSize" Value="40" />
+        <Setter Property="TextColor" Value="{DynamicResource TextPrimary}" />
+    </Style>
 
     <Style x:Key="ScreenTitle" TargetType="Label">
-        <Setter Property="FontFamily" Value="OpenSansSemibold" />
+        <Setter Property="FontFamily" Value="Serif" />
         <Setter Property="FontSize" Value="30" />
-        <Setter Property="TextColor" Value="{StaticResource TextPrimary}" />
+        <Setter Property="TextColor" Value="{DynamicResource TextPrimary}" />
     </Style>
 
+    <!-- Encabezado de sección en mayúsculas: "AGENDA DE HOY". -->
     <Style x:Key="Eyebrow" TargetType="Label">
-        <Setter Property="FontFamily" Value="OpenSansSemibold" />
+        <Setter Property="FontFamily" Value="HankenBold" />
         <Setter Property="FontSize" Value="12" />
-        <Setter Property="CharacterSpacing" Value="1.5" />
+        <Setter Property="CharacterSpacing" Value="1.2" />
         <Setter Property="TextTransform" Value="Uppercase" />
-        <Setter Property="TextColor" Value="{StaticResource TextMuted}" />
+        <Setter Property="TextColor" Value="{DynamicResource TextSecondary}" />
     </Style>
 
-    <Style x:Key="SectionHeader" TargetType="Label">
-        <Setter Property="FontFamily" Value="OpenSansSemibold" />
-        <Setter Property="FontSize" Value="13" />
-        <Setter Property="CharacterSpacing" Value="1" />
-        <Setter Property="TextTransform" Value="Uppercase" />
-        <Setter Property="TextColor" Value="{StaticResource TextSecondary}" />
-        <Setter Property="Margin" Value="24,20,24,8" />
+    <Style
+        x:Key="SectionHeader"
+        BasedOn="{StaticResource Eyebrow}"
+        TargetType="Label">
+        <Setter Property="Margin" Value="20,18,20,8" />
     </Style>
 
     <Style x:Key="Body" TargetType="Label">
         <Setter Property="FontSize" Value="15" />
-        <Setter Property="TextColor" Value="{StaticResource TextPrimary}" />
+        <Setter Property="TextColor" Value="{DynamicResource TextPrimary}" />
+    </Style>
+
+    <Style x:Key="BodyStrong" TargetType="Label">
+        <Setter Property="FontFamily" Value="HankenSemiBold" />
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="TextColor" Value="{DynamicResource TextPrimary}" />
     </Style>
 
     <Style x:Key="Caption" TargetType="Label">
-        <Setter Property="FontSize" Value="13" />
-        <Setter Property="TextColor" Value="{StaticResource TextSecondary}" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="TextColor" Value="{DynamicResource TextMuted}" />
     </Style>
 
+    <Style x:Key="LinkLabel" TargetType="Label">
+        <Setter Property="FontFamily" Value="HankenSemiBold" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="TextColor" Value="{DynamicResource AccentText}" />
+    </Style>
+
+    <!-- ===== Superficies ===== -->
+
     <Style x:Key="Card" TargetType="Border">
-        <Setter Property="BackgroundColor" Value="{StaticResource Surface}" />
+        <Setter Property="BackgroundColor" Value="{DynamicResource Surface}" />
+        <Setter Property="Stroke" Value="{DynamicResource Stroke}" />
+        <Setter Property="StrokeThickness" Value="1" />
         <Setter Property="StrokeShape" Value="RoundRectangle 20" />
+        <Setter Property="Padding" Value="16" />
+    </Style>
+
+    <!-- Tarjeta oscura con el orbe ("Resumen de Nido", "Tu semana con Nido"). -->
+    <Style x:Key="HeroCard" TargetType="Border">
+        <Setter Property="BackgroundColor" Value="{DynamicResource HeroBackground}" />
+        <Setter Property="Stroke" Value="{DynamicResource HeroStroke}" />
+        <Setter Property="StrokeThickness" Value="1" />
+        <Setter Property="StrokeShape" Value="RoundRectangle 26" />
         <Setter Property="Padding" Value="18" />
     </Style>
 
     <Style x:Key="Chip" TargetType="Border">
-        <Setter Property="BackgroundColor" Value="{StaticResource SurfaceRaised}" />
-        <Setter Property="StrokeShape" Value="RoundRectangle 18" />
-        <Setter Property="Padding" Value="14,8" />
+        <Setter Property="BackgroundColor" Value="{DynamicResource Surface}" />
+        <Setter Property="Stroke" Value="{DynamicResource StrokeStrong}" />
+        <Setter Property="StrokeThickness" Value="1" />
+        <Setter Property="StrokeShape" Value="RoundRectangle 19" />
+        <Setter Property="Padding" Value="14,0" />
+        <Setter Property="HeightRequest" Value="38" />
+    </Style>
+
+    <Style x:Key="ChipLabel" TargetType="Label">
+        <Setter Property="FontFamily" Value="HankenMedium" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="VerticalOptions" Value="Center" />
     </Style>
 
     <Style x:Key="GhostButton" TargetType="Button">
-        <Setter Property="BackgroundColor" Value="{StaticResource SurfaceRaised}" />
-        <Setter Property="TextColor" Value="{StaticResource TextPrimary}" />
-        <Setter Property="FontFamily" Value="OpenSansRegular" />
-        <Setter Property="FontSize" Value="14" />
-        <Setter Property="CornerRadius" Value="18" />
+        <Setter Property="BackgroundColor" Value="Transparent" />
+        <Setter Property="BorderColor" Value="{DynamicResource StrokeStrong}" />
+        <Setter Property="BorderWidth" Value="1" />
+        <Setter Property="TextColor" Value="{DynamicResource TextPrimary}" />
+        <Setter Property="FontFamily" Value="HankenSemiBold" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="CornerRadius" Value="20" />
         <Setter Property="Padding" Value="14,8" />
+    </Style>
+
+    <Style x:Key="AccentButton" TargetType="Button">
+        <Setter Property="BackgroundColor" Value="{StaticResource Orange}" />
+        <Setter Property="TextColor" Value="{DynamicResource FabText}" />
+    </Style>
+
+    <!-- Círculo de check vacío de una tarea. -->
+    <Style x:Key="CheckCircle" TargetType="Border">
+        <Setter Property="StrokeShape" Value="Ellipse" />
+        <Setter Property="Stroke" Value="{DynamicResource CheckStroke}" />
+        <Setter Property="StrokeThickness" Value="2" />
+        <Setter Property="WidthRequest" Value="24" />
+        <Setter Property="HeightRequest" Value="24" />
+        <Setter Property="VerticalOptions" Value="Center" />
+        <Setter Property="HorizontalOptions" Value="Center" />
+    </Style>
+
+    <!-- Iconos de trazo (rutas de 24 × 24, como en el diseño). -->
+    <Style x:Key="StrokeIcon" TargetType="Path">
+        <Setter Property="Stroke" Value="{DynamicResource TextPrimary}" />
+        <Setter Property="StrokeThickness" Value="1.8" />
+        <Setter Property="StrokeLineCap" Value="Round" />
+        <Setter Property="StrokeLineJoin" Value="Round" />
+        <Setter Property="Aspect" Value="Uniform" />
+        <Setter Property="WidthRequest" Value="22" />
+        <Setter Property="HeightRequest" Value="22" />
+        <Setter Property="HorizontalOptions" Value="Center" />
+        <Setter Property="VerticalOptions" Value="Center" />
     </Style>
 </ResourceDictionary>

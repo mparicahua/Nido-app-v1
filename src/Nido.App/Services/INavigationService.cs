@@ -8,7 +8,8 @@ public interface INavigationService
 {
     Task GoToListAsync(Guid listId);
 
-    Task GoToSettingsAsync();
+    /// <summary>Abre una de las pantallas principales (<see cref="AppRoutes"/>).</summary>
+    Task GoToTabAsync(string route);
 
     /// <summary>
     /// Abre la pantalla "Entendí N tareas" y espera a que el usuario guarde o cancele.
@@ -39,14 +40,14 @@ public sealed class ShellNavigationService : INavigationService
     public const string ReviewParameter = "review";
 
     public Task GoToListAsync(Guid listId) =>
-        Shell.Current.GoToAsync(Routes.ListDetail, new ShellNavigationQueryParameters { ["id"] = listId });
+        Shell.Current.GoToAsync(AppRoutes.ListDetail, new ShellNavigationQueryParameters { ["id"] = listId });
 
-    public Task GoToSettingsAsync() => Shell.Current.GoToAsync(Routes.Settings);
+    public Task GoToTabAsync(string route) => Shell.Current.GoToAsync($"//{route}");
 
     public async Task<ProposalResult?> ReviewProposalAsync(TaskProposal proposal)
     {
         var review = new ProposalReview(proposal);
-        await Shell.Current.GoToAsync(Routes.ConfirmTasks, new ShellNavigationQueryParameters { [ReviewParameter] = review });
+        await Shell.Current.GoToAsync(AppRoutes.ConfirmTasks, new ShellNavigationQueryParameters { [ReviewParameter] = review });
         return await review.Completion;
     }
 

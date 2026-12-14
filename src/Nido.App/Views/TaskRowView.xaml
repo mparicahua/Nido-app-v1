@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<!-- Fila de tarea: círculo de check con el color de la lista, título y metadatos. Tocar alterna el estado. -->
+<!-- Tarjeta de tarea: círculo de check, título y línea secundaria con el punto de color de su lista. Tocar alterna el estado. -->
 <ContentView
     x:Class="Nido.App.Views.TaskRowView"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
@@ -8,8 +8,8 @@
     x:DataType="vm:TaskItemViewModel">
 
     <Border
-        Margin="16,4"
         Padding="14,12"
+        MinimumHeightRequest="64"
         Style="{StaticResource Card}">
         <Border.GestureRecognizers>
             <TapGestureRecognizer Command="{Binding ToggleCommand}" />
@@ -18,42 +18,52 @@
         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
             <Border
                 BackgroundColor="{Binding CheckFill}"
-                HeightRequest="26"
                 SemanticProperties.Description="Marcar como hecha"
-                Stroke="{Binding Accent}"
-                StrokeShape="Ellipse"
-                StrokeThickness="2"
-                VerticalOptions="Center"
-                WidthRequest="26">
-                <Label
-                    FontFamily="OpenSansSemibold"
-                    FontSize="14"
-                    HorizontalOptions="Center"
+                Style="{StaticResource CheckCircle}">
+                <Border.Triggers>
+                    <DataTrigger
+                        Binding="{Binding IsDone}"
+                        TargetType="Border"
+                        Value="True">
+                        <Setter Property="StrokeThickness" Value="0" />
+                    </DataTrigger>
+                </Border.Triggers>
+                <Path
+                    Data="M5 12l5 5L19 7"
+                    HeightRequest="14"
                     IsVisible="{Binding IsDone}"
-                    Text="✓"
-                    TextColor="{StaticResource TextOnAccent}"
-                    VerticalOptions="Center" />
+                    Stroke="{DynamicResource Surface}"
+                    StrokeThickness="2.4"
+                    Style="{StaticResource StrokeIcon}"
+                    WidthRequest="14" />
             </Border>
 
             <VerticalStackLayout
                 Grid.Column="1"
-                Spacing="2"
+                Spacing="3"
                 VerticalOptions="Center">
-                <Label Style="{StaticResource Body}" Text="{Binding Title}">
+                <Label Style="{StaticResource BodyStrong}" Text="{Binding Title}">
                     <Label.Triggers>
                         <DataTrigger
                             Binding="{Binding IsDone}"
                             TargetType="Label"
                             Value="True">
                             <Setter Property="TextDecorations" Value="Strikethrough" />
-                            <Setter Property="TextColor" Value="{StaticResource TextMuted}" />
+                            <Setter Property="TextColor" Value="{DynamicResource TextFaint}" />
                         </DataTrigger>
                     </Label.Triggers>
                 </Label>
-                <Label
-                    IsVisible="{Binding HasMeta}"
-                    Style="{StaticResource Caption}"
-                    Text="{Binding Meta}" />
+                <HorizontalStackLayout IsVisible="{Binding HasMeta}" Spacing="6">
+                    <Ellipse
+                        Fill="{Binding Accent}"
+                        HeightRequest="6"
+                        VerticalOptions="Center"
+                        WidthRequest="6" />
+                    <Label
+                        Style="{StaticResource Caption}"
+                        Text="{Binding Meta}"
+                        VerticalOptions="Center" />
+                </HorizontalStackLayout>
             </VerticalStackLayout>
         </Grid>
     </Border>
