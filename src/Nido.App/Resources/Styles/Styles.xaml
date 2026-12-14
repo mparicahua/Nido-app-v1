@@ -6,13 +6,16 @@
 -->
 <ResourceDictionary
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
-    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:controls="clr-namespace:Nido.App.Controls">
 
     <!-- ===== Estilos implícitos ===== -->
 
     <Style ApplyToDerivedTypes="True" TargetType="Page">
         <Setter Property="BackgroundColor" Value="{DynamicResource PageBackground}" />
         <Setter Property="Padding" Value="0" />
+        <!-- En tablet el contenido va en una columna centrada (Controls/ReadableWidth). -->
+        <Setter Property="controls:ReadableWidth.IsCentered" Value="True" />
     </Style>
 
     <Style ApplyToDerivedTypes="True" TargetType="Shell">
