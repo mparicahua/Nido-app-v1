@@ -266,11 +266,29 @@ public sealed partial class CaptureViewModel(
         }
 
         Photo = ImageSource.FromStream(() => new MemoryStream(bytes));
-        var mime = string.IsNullOrWhiteSpace(file.ContentType) ? "image/jpeg" : file.ContentType;
+        var mime = ImageMimeType(file);
         await RunAsync(
             EntitySource.Photo,
             "Leyendo tu nota…",
             () => capture.FromPhotoAsync(new NoteImage(bytes, mime)));
+    }
+
+    /// <summary>
+    /// Tipo de la imagen para Gemini, que acepta JPEG, PNG, WEBP y HEIC/HEIF. Android a veces informa
+    /// "image/jpg" o nada; la foto reducida por la app es JPEG.
+    /// </summary>
+    private static string ImageMimeType(FileResult file)
+    {
+        string[] accepted = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"];
+        var type = (file.ContentType ?? string.Empty).Trim();
+        if (accepted.FirstOrDefault(a => string.Equals(a, type, StringComparison.OrdinalIgnoreCase)) is { } known)
+        {
+            return known;
+        }
+
+        var extension = Path.GetExtension(file.FileName ?? string.Empty).TrimStart('.');
+        return accepted.FirstOrDefault(a => a.EndsWith("/" + extension, StringComparison.OrdinalIgnoreCase) && extension.Length > 0)
+            ?? "image/jpeg";
     }
 
     private async Task RunAsync(EntitySource source, string readingMessage, Func<Task<CaptureResult>> read)
@@ -289,7 +307,9 @@ public sealed partial class CaptureViewModel(
                 CaptureStatus.NothingFound => "No encontré tareas ahí. Prueba con otra foto o escríbelas en Texto.",
                 CaptureStatus.NeedsLanguageModel => "Para leer fotos, Nido usa Gemini. Pega tu clave en Perfil (toca tu inicial en Hoy).",
                 CaptureStatus.InvalidKey => "Tu clave de Gemini no funcionó. Revísala en Perfil.",
-                _ => "No pude conectarme con Gemini. Revisa tu conexión e inténtalo de nuevo.",
+                _ => result.Detail is { } detail
+                    ? $"No pude leer la foto con Gemini. Detalle: {detail}"
+                    : "No pude conectarme con Gemini. Revisa tu conexión e inténtalo de nuevo.",
             };
 
             if (result.Status == CaptureStatus.Found)

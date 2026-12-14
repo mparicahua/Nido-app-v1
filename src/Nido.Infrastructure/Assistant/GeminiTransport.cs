@@ -57,15 +57,16 @@ internal sealed class GeminiTransport(HttpClient http, IApiKeyStore keyStore, Ge
                     return InterpretationResult.InvalidKey;
                 }
 
-                logger.LogWarning("Gemini respondió {StatusCode}.", status);
-                return InterpretationResult.Unavailable;
+                var error = GeminiProtocol.ErrorMessage(body);
+                logger.LogWarning("Gemini respondió {StatusCode}: {Error}", status, error);
+                return InterpretationResult.Failed($"Gemini respondió {status}: {error}");
             }
 
             var interpretation = GeminiProtocol.ParseResponse(body);
             if (interpretation is null)
             {
                 logger.LogWarning("La respuesta de Gemini no tenía el formato esperado.");
-                return InterpretationResult.Unavailable;
+                return InterpretationResult.Failed($"la respuesta de Gemini no tenía el formato esperado ({GeminiProtocol.FinishReason(body)})");
             }
 
             return InterpretationResult.Interpreted(interpretation);
@@ -80,13 +81,13 @@ internal sealed class GeminiTransport(HttpClient http, IApiKeyStore keyStore, Ge
         {
             // Se acabó el tiempo. En Android también llega como WebException("Socket closed").
             logger.LogWarning("Gemini no respondió en {Timeout} ({Error}).", timeout, ex.GetType().Name);
-            return InterpretationResult.Unavailable;
+            return InterpretationResult.Failed($"Gemini no respondió en {timeout.TotalSeconds:0} s");
         }
         catch (Exception ex) when (ex is HttpRequestException or WebException or IOException)
         {
             // Sin conexión, DNS o conexión cortada: no es un error de la app, solo se pierde la IA en este turno.
             logger.LogWarning("No se pudo contactar a Gemini: {Message}", ex.Message);
-            return InterpretationResult.Unavailable;
+            return InterpretationResult.Failed($"sin conexión con Gemini ({ex.GetType().Name}: {ex.Message})");
         }
     }
 

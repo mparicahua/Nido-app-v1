@@ -25,7 +25,7 @@ internal sealed class GeminiNoteReader(
         if (image.Content.Length == 0 || image.Content.Length > NoteImage.MaxBytes)
         {
             _logger.LogWarning("La foto pesa {Bytes} bytes: no se envía.", image.Content.Length);
-            return NoteReadResult.Unavailable;
+            return new NoteReadResult(InterpretationStatus.Unavailable, [], $"la foto pesa {image.Content.Length / 1024} KB");
         }
 
         var result = await _transport.GenerateAsync(
@@ -39,7 +39,7 @@ internal sealed class GeminiNoteReader(
                 new NoteReadResult(InterpretationStatus.Interpreted, interpretation.Intent == AssistantIntent.CreateTasks ? interpretation.Tasks : []),
             { Status: InterpretationStatus.NotConfigured } => NoteReadResult.NotConfigured,
             { Status: InterpretationStatus.InvalidKey } => NoteReadResult.InvalidKey,
-            _ => NoteReadResult.Unavailable,
+            _ => new NoteReadResult(InterpretationStatus.Unavailable, [], result.Detail),
         };
     }
 }

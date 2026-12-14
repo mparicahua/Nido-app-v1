@@ -24,7 +24,8 @@ public enum CaptureStatus
 }
 
 /// <summary>Tareas encontradas, listas para que el usuario las revise y las agende.</summary>
-public sealed record CaptureResult(CaptureStatus Status, IReadOnlyList<ProposedTask> Items);
+/// <param name="Detail">Por qué no se pudo leer la foto, si falló el servicio.</param>
+public sealed record CaptureResult(CaptureStatus Status, IReadOnlyList<ProposedTask> Items, string? Detail = null);
 
 /// <summary>
 /// Pantalla Capturar: saca tareas de un texto pegado o de la foto de una nota. No guarda nada:
@@ -85,7 +86,7 @@ public sealed class CaptureTasksUseCase(
             InterpretationStatus.Interpreted => Build(result.Tasks, allLists, context),
             InterpretationStatus.NotConfigured => new CaptureResult(CaptureStatus.NeedsLanguageModel, []),
             InterpretationStatus.InvalidKey => new CaptureResult(CaptureStatus.InvalidKey, []),
-            _ => new CaptureResult(CaptureStatus.Unavailable, []),
+            _ => new CaptureResult(CaptureStatus.Unavailable, [], result.Detail),
         };
     }
 

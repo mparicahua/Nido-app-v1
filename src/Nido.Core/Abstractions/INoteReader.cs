@@ -12,7 +12,8 @@ public sealed record NoteImage(ReadOnlyMemory<byte> Content, string MimeType)
 /// <summary>Lo que se leyó en la foto.</summary>
 /// <param name="Status">Si se pudo leer; si no, por qué (sin clave, clave inválida, sin red).</param>
 /// <param name="Tasks">Las tareas escritas en la nota, en orden.</param>
-public sealed record NoteReadResult(InterpretationStatus Status, IReadOnlyList<InterpretedTask> Tasks)
+/// <param name="Detail">Por qué no se pudo leer, si falló (ver <see cref="InterpretationResult.Detail"/>).</param>
+public sealed record NoteReadResult(InterpretationStatus Status, IReadOnlyList<InterpretedTask> Tasks, string? Detail = null)
 {
     public static NoteReadResult NotConfigured { get; } = new(InterpretationStatus.NotConfigured, []);
 

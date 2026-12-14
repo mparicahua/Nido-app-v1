@@ -73,6 +73,17 @@ public class CaptureTasksUseCaseTests
     }
 
     [Fact]
+    public async Task SiGeminiFalla_PasaElMotivo()
+    {
+        _reader.Next = new NoteReadResult(InterpretationStatus.Unavailable, [], "Gemini no respondió en 30 s");
+
+        var result = await _capture.FromPhotoAsync(Photo());
+
+        Assert.Equal(CaptureStatus.Unavailable, result.Status);
+        Assert.Equal("Gemini no respondió en 30 s", result.Detail);
+    }
+
+    [Fact]
     public async Task UnaFotoSinTareasNoEncuentraNada()
     {
         _reader.Next = new NoteReadResult(InterpretationStatus.Interpreted, []);

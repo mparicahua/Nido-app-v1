@@ -103,4 +103,28 @@ public class GeminiNoteReaderTests
         Assert.Equal(InterpretationStatus.Unavailable, result.Status);
         Assert.Equal(0, handler.Calls);
     }
+
+    [Fact]
+    public async Task UnErrorDelServicio_DiceQueRespondioGemini()
+    {
+        var handler = StubHttpHandler.Returning(
+            HttpStatusCode.BadRequest,
+            """{"error":{"code":400,"message":"Unsupported MIME type: image/jpg","status":"INVALID_ARGUMENT"}}""");
+
+        var result = await Create(handler).ReadAsync(Photo, Context);
+
+        Assert.Equal(InterpretationStatus.Unavailable, result.Status);
+        Assert.Equal("Gemini respondió 400: Unsupported MIME type: image/jpg", result.Detail);
+    }
+
+    [Fact]
+    public async Task UnaRespuestaSinTexto_DiceElMotivo()
+    {
+        var handler = StubHttpHandler.Returning(HttpStatusCode.OK, """{"candidates":[{"finishReason":"SAFETY"}]}""");
+
+        var result = await Create(handler).ReadAsync(Photo, Context);
+
+        Assert.Equal(InterpretationStatus.Unavailable, result.Status);
+        Assert.Contains("SAFETY", result.Detail!, StringComparison.Ordinal);
+    }
 }

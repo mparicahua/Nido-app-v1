@@ -363,6 +363,58 @@ internal static class GeminiProtocol
         }
     }
 
+    /// <summary>Mensaje de error de la API ("error.message"), recortado; o el inicio del cuerpo.</summary>
+    public static string ErrorMessage(string body)
+    {
+        const int MaxLength = 160;
+        string? message = null;
+        try
+        {
+            using var document = JsonDocument.Parse(body);
+            if (document.RootElement.ValueKind == JsonValueKind.Object
+                && document.RootElement.TryGetProperty("error", out var error)
+                && error.ValueKind == JsonValueKind.Object)
+            {
+                message = GetString(error, "message");
+            }
+        }
+        catch (JsonException)
+        {
+            // No era JSON: se muestra el inicio del cuerpo.
+        }
+
+        message = (message ?? body).ReplaceLineEndings(" ").Trim();
+        if (message.Length == 0)
+        {
+            return "sin detalle";
+        }
+
+        return message.Length <= MaxLength ? message : message[..MaxLength] + "…";
+    }
+
+    /// <summary>Por qué terminó la respuesta ("SAFETY", "MAX_TOKENS"…), o "sin candidatos".</summary>
+    public static string FinishReason(string body)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(body);
+            if (document.RootElement.ValueKind == JsonValueKind.Object
+                && document.RootElement.TryGetProperty("candidates", out var candidates)
+                && candidates.ValueKind == JsonValueKind.Array
+                && candidates.GetArrayLength() > 0
+                && candidates[0].ValueKind == JsonValueKind.Object)
+            {
+                return GetString(candidates[0], "finishReason") ?? "sin motivo";
+            }
+
+            return "sin candidatos";
+        }
+        catch (JsonException)
+        {
+            return "no era JSON";
+        }
+    }
+
     /// <summary>Si un error de la API indica que la clave no sirve (inválida, revocada o sin permiso).</summary>
     public static bool IsKeyRejected(int statusCode, string responseBody) =>
         statusCode is 401 or 403
