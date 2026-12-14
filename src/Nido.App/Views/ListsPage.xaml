@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<!-- "Tus listas": tarjetas pastel de dos en dos, con los pendientes de cada categoría. -->
+<!-- "Tus listas": tarjetas pastel de dos en dos (de tres en tres en tablet), con los pendientes de cada categoría. -->
 <ContentPage
     x:Class="Nido.App.Views.ListsPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
@@ -18,6 +18,7 @@
 
                 <CollectionView.ItemsLayout>
                     <GridItemsLayout
+                        x:Name="ListsLayout"
                         HorizontalItemSpacing="0"
                         Orientation="Vertical"
                         Span="2"

@@ -106,6 +106,11 @@ suaves.
 
 ![Estados del orbe](img/orbe-estados.png)
 
+**Tablet.** El teléfono se queda en vertical; la tablet (ancho mínimo de 600 dp) gira en
+horizontal y vertical. En pantallas anchas el contenido de cada página va en una columna centrada
+de 760 de ancho (`Controls/ReadableWidth`, aplicado con el estilo implícito de `Page`) y "Tus
+listas" muestra las tarjetas de tres en tres.
+
 ## 3. Modelo de datos
 
 ### Convenciones (comunes a todas las tablas)
