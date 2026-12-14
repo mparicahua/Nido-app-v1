@@ -34,7 +34,35 @@ internal static class GeminiProtocol
         ["unknown"] = AssistantIntent.Unknown,
     };
 
-    public static JsonObject BuildRequest(string utterance, InterpretationContext context) => new()
+    /// <summary>
+    /// Nivel de razonamiento que se pide al modelo. Clasificar una frase no necesita pensar mucho, y el
+    /// razonamiento por defecto de los modelos Flash recientes tarda más que el tiempo límite de una
+    /// conversación por voz.
+    /// </summary>
+    public const string ThinkingLevel = "minimal";
+
+    /// <param name="limitThinking">
+    /// Si es <c>true</c>, pide <see cref="ThinkingLevel"/>. Se envía <c>false</c> cuando el modelo
+    /// configurado no acepta ese ajuste (ver <see cref="IsThinkingConfigRejected"/>).
+    /// </param>
+    public static JsonObject BuildRequest(string utterance, InterpretationContext context, bool limitThinking = true)
+    {
+        var request = BuildRequestCore(utterance, context);
+        if (limitThinking)
+        {
+            request["generationConfig"]!["thinkingConfig"] = new JsonObject { ["thinkingLevel"] = ThinkingLevel };
+        }
+
+        return request;
+    }
+
+    /// <summary>
+    /// <c>true</c> si Gemini rechazó la petición por el ajuste de razonamiento (un modelo que no lo admite).
+    /// </summary>
+    public static bool IsThinkingConfigRejected(int statusCode, string body) =>
+        statusCode == 400 && body.Contains("thinking", StringComparison.OrdinalIgnoreCase);
+
+    private static JsonObject BuildRequestCore(string utterance, InterpretationContext context) => new()
     {
         ["systemInstruction"] = new JsonObject
         {

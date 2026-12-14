@@ -95,18 +95,27 @@ public sealed partial class TalkViewModel(
 
     /// <summary>✕: corta el turno y vuelve a la pantalla de la que vino.</summary>
     [RelayCommand]
-    private Task CloseAsync()
-    {
-        Cancel();
-        return navigation.GoToTabAsync(AppShell.LastTab);
-    }
+    private Task CloseAsync() => LeaveAsync(AppShell.LastTab);
 
     /// <summary>✓: termina y abre la conversación completa en el chat.</summary>
     [RelayCommand]
-    private Task OpenChatAsync()
+    private Task OpenChatAsync() => LeaveAsync(AppRoutes.Assistant);
+
+    /// <summary>
+    /// Corta el turno y cambia de pantalla. Un error al navegar se registra en vez de propagarse:
+    /// un comando que lanza una excepción cierra la app.
+    /// </summary>
+    private async Task LeaveAsync(string route)
     {
         Cancel();
-        return navigation.GoToTabAsync(AppRoutes.Assistant);
+        try
+        {
+            await navigation.GoToTabAsync(route);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "No se pudo abrir {Route} desde la voz.", route);
+        }
     }
 
     /// <summary>Al abrir la pantalla con el micrófono, Nido empieza a escuchar sin otro toque.</summary>
@@ -123,10 +132,13 @@ public sealed partial class TalkViewModel(
     }
 
     /// <summary>Detiene el turno en curso (p. ej. al salir de la pantalla).</summary>
+    /// <remarks>
+    /// No libera el token: el turno cancelado aún puede estar usándolo (la voz, la red). Lo libera el
+    /// propio turno al terminar.
+    /// </remarks>
     public void Cancel()
     {
         _turn?.Cancel();
-        _turn?.Dispose();
         _turn = null;
         ApplyPhase(VoicePhase.Idle);
     }
@@ -214,6 +226,13 @@ public sealed partial class TalkViewModel(
             // El usuario tocó el orbe otra vez o salió de la pantalla.
             return null;
         }
+        catch (Exception ex) when (session.IsCancellationRequested)
+        {
+            // El usuario salió o detuvo el turno; el error es consecuencia de cortarlo (en Android,
+            // cancelar la red cierra el socket). No se muestra nada: ya está en otra pantalla.
+            logger.LogDebug(ex, "Turno de voz cancelado.");
+            return null;
+        }
         catch (Exception ex)
         {
             // OrbState aún muestra la última fase alcanzada: dice en qué paso falló.
@@ -233,9 +252,10 @@ public sealed partial class TalkViewModel(
             if (_turn == session)
             {
                 _turn = null;
-                session.Dispose();
                 ApplyPhase(VoicePhase.Idle);
             }
+
+            session.Dispose();
         }
     }
 

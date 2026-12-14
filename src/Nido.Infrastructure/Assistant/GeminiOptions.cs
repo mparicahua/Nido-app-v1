@@ -12,6 +12,9 @@ public sealed class GeminiOptions
     /// </summary>
     public string Model { get; set; } = "gemini-flash-latest";
 
-    /// <summary>Tiempo máximo de espera: en una conversación por voz, más que esto se siente roto.</summary>
-    public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(10);
+    /// <summary>
+    /// Tiempo máximo de espera: en una conversación por voz, más que esto se siente roto. Desde que la
+    /// petición lleva la conversación reciente y todas las intenciones, 10 s se quedaba corto.
+    /// </summary>
+    public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(15);
 }

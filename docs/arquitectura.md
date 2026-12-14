@@ -231,7 +231,7 @@ modelo ya devuelve el término limpio en `query`; la heurística queda para las 
 1. **Entender**: `IUtteranceInterpreter` convierte la frase en una `UtteranceInterpretation`
    estructurada (intención, tareas, consulta, recuerdo). La implementación es
    `GeminiUtteranceInterpreter` (Infrastructure). Si no hay clave, no hay red, Gemini tarda más de
-   10 s o responde algo inválido, devuelve un estado (`NotConfigured`, `InvalidKey`, `Unavailable`)
+   15 s (o se corta la conexión) o responde algo inválido, devuelve un estado (`NotConfigured`, `InvalidKey`, `Unavailable`)
    y el asistente usa `RuleBasedInterpreter`, que entiende las frases frecuentes sin red.
 2. **Hacer**: el asistente resuelve la intención con los casos de uso de siempre. Preguntas y
    recuerdos se responden al momento. **Tareas nuevas y cosas hechas no se guardan solas**: se
