@@ -23,6 +23,9 @@ public static class MauiProgram
 {
     public static MauiApp CreateMauiApp()
     {
+        // Lo primero: si algo cierra la app, queda anotado para mostrarlo al abrirla de nuevo.
+        CrashReport.Install();
+
         var builder = MauiApp.CreateBuilder();
         builder
             .UseMauiApp<App>()

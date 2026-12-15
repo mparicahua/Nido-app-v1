@@ -8,6 +8,11 @@ namespace Nido.App.Controls;
 /// Orbe animado de la pantalla de voz: un <see cref="SKCanvasView"/> que redibuja a ~60 fps
 /// mientras está en pantalla. El dibujo vive en <see cref="OrbRenderer"/>.
 /// </summary>
+/// <remarks>
+/// La página de voz sigue viva cuando se va a otra pestaña, así que la página pausa el orbe al
+/// salir (<see cref="Pause"/>) y lo reanuda al volver (<see cref="Resume"/>). Un error al dibujar
+/// detiene la animación en vez de cerrar la app.
+/// </remarks>
 public sealed class OrbView : SKCanvasView
 {
     public static readonly BindableProperty StateProperty = BindableProperty.Create(
@@ -22,6 +27,7 @@ public sealed class OrbView : SKCanvasView
     private readonly OrbRenderer _renderer = new();
     private readonly Stopwatch _clock = new();
     private IDispatcherTimer? _timer;
+    private bool _paused;
 
     public OrbState State
     {
@@ -43,7 +49,24 @@ public sealed class OrbView : SKCanvasView
         {
             StopAnimation();
         }
-        else
+        else if (!_paused)
+        {
+            StartAnimation();
+        }
+    }
+
+    /// <summary>Detiene la animación mientras la pantalla de voz no se ve.</summary>
+    public void Pause()
+    {
+        _paused = true;
+        StopAnimation();
+    }
+
+    /// <summary>Reanuda la animación al volver a la pantalla de voz.</summary>
+    public void Resume()
+    {
+        _paused = false;
+        if (Handler is not null)
         {
             StartAnimation();
         }
@@ -52,7 +75,16 @@ public sealed class OrbView : SKCanvasView
     protected override void OnPaintSurface(SKPaintSurfaceEventArgs e)
     {
         base.OnPaintSurface(e);
-        _renderer.Render(e.Surface.Canvas, e.Info, State, (float)Level, _clock.Elapsed.TotalSeconds);
+        try
+        {
+            _renderer.Render(e.Surface.Canvas, e.Info, State, (float)Level, _clock.Elapsed.TotalSeconds);
+        }
+        catch (Exception ex)
+        {
+            // Dibujar ocurre en una llamada de Android: un error aquí cerraría la app.
+            StopAnimation();
+            Services.CrashReport.Save(ex, "El orbe dejó de animarse");
+        }
     }
 
     private void StartAnimation()
@@ -82,5 +114,16 @@ public sealed class OrbView : SKCanvasView
         _clock.Stop();
     }
 
-    private void OnTick(object? sender, EventArgs e) => InvalidateSurface();
+    private void OnTick(object? sender, EventArgs e)
+    {
+        try
+        {
+            InvalidateSurface();
+        }
+        catch (ObjectDisposedException)
+        {
+            // Android ya liberó la vista nativa (p. ej. al cambiar de pestaña): no hay qué redibujar.
+            StopAnimation();
+        }
+    }
 }

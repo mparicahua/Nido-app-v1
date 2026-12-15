@@ -267,6 +267,7 @@
                         Padding="14,6"
                         Style="{StaticResource Card}">
                         <Editor
+                            x:Name="DraftEditor"
                             AutoSize="TextChanges"
                             MaxLength="2000"
                             MinimumHeightRequest="140"
