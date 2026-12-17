@@ -1,3 +1,4 @@
+using Nido.App.Services;
 using Nido.App.Views;
 
 namespace Nido.App;
@@ -9,6 +10,7 @@ public partial class AppShell : Shell
         InitializeComponent();
         Routing.RegisterRoute(AppRoutes.ListDetail, typeof(ListDetailPage));
         Routing.RegisterRoute(AppRoutes.ConfirmTasks, typeof(ConfirmTasksPage));
+        Loaded += OnFirstLoaded;
     }
 
     /// <summary>
@@ -16,6 +18,25 @@ public partial class AppShell : Shell
     /// Perfil vuelven ahí al cerrarse.
     /// </summary>
     public static string LastTab { get; private set; } = AppRoutes.Today;
+
+    /// <summary>Si la app se cerró por un error la última vez, lo cuenta al abrirla.</summary>
+    private async void OnFirstLoaded(object? sender, EventArgs e)
+    {
+        Loaded -= OnFirstLoaded;
+        if (CrashReport.TakeLast() is not { } report)
+        {
+            return;
+        }
+
+        try
+        {
+            await DisplayAlertAsync("Nido tuvo un error la última vez", report, "Entendido");
+        }
+        catch (Exception)
+        {
+            // Mostrar el aviso es opcional: nunca debe impedir que la app abra.
+        }
+    }
 
     protected override void OnNavigated(ShellNavigatedEventArgs args)
     {

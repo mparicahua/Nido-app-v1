@@ -82,6 +82,7 @@
 
         <!-- Orbe -->
         <controls:OrbView
+            x:Name="Orb"
             Grid.Row="2"
             HeightRequest="300"
             HorizontalOptions="Center"

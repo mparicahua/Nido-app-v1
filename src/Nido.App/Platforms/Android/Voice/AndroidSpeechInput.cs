@@ -36,29 +36,59 @@ public sealed class AndroidSpeechInput : ISpeechInput
         cancellationToken.ThrowIfCancellationRequested();
 
         var completion = new TaskCompletionSource<SpeechInputResult>(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var listener = new SpeechListener(completion, progress);
-        SpeechRecognizer? recognizer = null;
 
-        await MainThread.InvokeOnMainThreadAsync(() =>
-        {
-            recognizer = SpeechRecognizer.CreateSpeechRecognizer(Platform.AppContext)
-                ?? throw new InvalidOperationException("No se pudo crear el reconocedor de voz.");
-            recognizer.SetRecognitionListener(listener);
-            recognizer.StartListening(CreateIntent());
-        });
+        // El oyente no se libera con Dispose: Android puede llamarlo después de cancelar el
+        // reconocedor, y una llamada a un objeto ya liberado cerraba la app. Al terminar se
+        // desconecta (Detach) y el recolector lo libera cuando Java lo suelte.
+        var listener = new SpeechListener(completion, progress);
+        SpeechRecognizer? recognizer = null;
 
         try
         {
+            await MainThread.InvokeOnMainThreadAsync(() =>
+            {
+                recognizer = SpeechRecognizer.CreateSpeechRecognizer(Platform.AppContext)
+                    ?? throw new InvalidOperationException("No se pudo crear el reconocedor de voz.");
+                recognizer.SetRecognitionListener(listener);
+                recognizer.StartListening(CreateIntent());
+            });
+
             using var registration = cancellationToken.Register(() => completion.TrySetCanceled(cancellationToken));
             return await completion.Task;
         }
         finally
         {
-            await MainThread.InvokeOnMainThreadAsync(() =>
+            // También si StartListening falló: el reconocedor ya creado se libera igual.
+            listener.Detach();
+            if (recognizer is { } created)
             {
-                recognizer?.Cancel();
-                recognizer?.Destroy();
-            });
+                await MainThread.InvokeOnMainThreadAsync(() => Release(created));
+            }
+        }
+    }
+
+    /// <summary>
+    /// Cancela y destruye el reconocedor. Un error aquí (el servicio de voz ya se cerró, p. ej. al
+    /// salir de la pantalla) no importa: el turno ya terminó y no debe cerrar la app.
+    /// </summary>
+    private static void Release(SpeechRecognizer recognizer)
+    {
+        try
+        {
+            recognizer.Cancel();
+            recognizer.Destroy();
+        }
+        catch (Java.Lang.Exception)
+        {
+            // El servicio de voz de Android ya no estaba disponible.
+        }
+        catch (ObjectDisposedException)
+        {
+            // El reconocedor ya se había liberado.
+        }
+        finally
+        {
+            recognizer.Dispose();
         }
     }
 

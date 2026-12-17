@@ -27,6 +27,9 @@ public sealed class OrbRenderer
     private static readonly float[] CoreStops = [0f, 0.4f, 0.82f, 1f];
 
     private OrbParameters _current = OrbParameters.For(OrbState.Idle);
+    /// <summary>Medio lado mínimo del lienzo (en píxeles) para dibujar el orbe.</summary>
+    private const float MinHalfSize = 8f;
+
     private double _lastSeconds = double.NaN;
     private float _wobblePhase;
     private float _breathPhase;
@@ -51,6 +54,13 @@ public sealed class OrbRenderer
 
         var center = new SKPoint(info.Width / 2f, info.Height / 2f);
         var halfSize = Math.Min(info.Width, info.Height) / 2f;
+
+        // Con el lienzo casi sin tamaño (p. ej. con el teclado abierto) no hay orbe que dibujar, y
+        // los degradados y desenfoques de radio cero no son válidos.
+        if (halfSize < MinHalfSize)
+        {
+            return;
+        }
         var baseRadius = halfSize * 0.54f;
         var radius = baseRadius * (1f + (0.025f * MathF.Sin(_breathPhase)) + (0.08f * level));
 
