@@ -1,22 +1,50 @@
 using Android.OS;
+using Android.Runtime;
 using Android.Speech;
 using Nido.Core.Abstractions;
 
 namespace Nido.App.Voice;
 
 /// <summary>Traduce las devoluciones de llamada de <see cref="SpeechRecognizer"/> a resultados de Nido.</summary>
-internal sealed class SpeechListener(
-    TaskCompletionSource<SpeechInputResult> completion,
-    IProgress<SpeechProgress>? progress) : Java.Lang.Object, IRecognitionListener
+/// <remarks>
+/// Android puede seguir llamando al oyente un momento después de cancelar el reconocedor (p. ej.
+/// <c>onError</c> al tocar ✓ o ✕ mientras Nido escucha). Por eso el oyente nunca se libera a mano y,
+/// si .NET tuviera que recrearlo desde Java, tiene el constructor que eso pide: sin él, la app se
+/// cerraba con "Unable to activate instance of type SpeechListener from native handle". Una vez
+/// terminado el turno (<see cref="Detach"/>), las llamadas que lleguen tarde se ignoran.
+/// </remarks>
+internal sealed class SpeechListener : Java.Lang.Object, IRecognitionListener
 {
     // Android informa el volumen en dB aproximadamente entre -2 (silencio) y 10 (voz fuerte).
     private const float MinRmsDb = -2f;
     private const float MaxRmsDb = 10f;
 
+    private TaskCompletionSource<SpeechInputResult>? _completion;
+    private IProgress<SpeechProgress>? _progress;
+
+    public SpeechListener(TaskCompletionSource<SpeechInputResult> completion, IProgress<SpeechProgress>? progress)
+    {
+        _completion = completion;
+        _progress = progress;
+    }
+
+    /// <summary>Lo usa .NET si Java llama a un oyente cuyo objeto .NET ya no existe: queda inerte.</summary>
+    internal SpeechListener(IntPtr handle, JniHandleOwnership transfer)
+        : base(handle, transfer)
+    {
+    }
+
+    /// <summary>El turno terminó: lo que Android avise después ya no le importa a nadie.</summary>
+    public void Detach()
+    {
+        _completion = null;
+        _progress = null;
+    }
+
     public void OnRmsChanged(float rmsdB)
     {
         var level = Math.Clamp((rmsdB - MinRmsDb) / (MaxRmsDb - MinRmsDb), 0f, 1f);
-        progress?.Report(new SpeechProgress(null, level));
+        _progress?.Report(new SpeechProgress(null, level));
     }
 
     public void OnPartialResults(Bundle? partialResults)
@@ -24,15 +52,15 @@ internal sealed class SpeechListener(
         var text = FirstResult(partialResults);
         if (!string.IsNullOrWhiteSpace(text))
         {
-            progress?.Report(new SpeechProgress(text, null));
+            _progress?.Report(new SpeechProgress(text, null));
         }
     }
 
     public void OnResults(Bundle? results) =>
-        completion.TrySetResult(SpeechInputResult.Recognized(FirstResult(results) ?? string.Empty));
+        _completion?.TrySetResult(SpeechInputResult.Recognized(FirstResult(results) ?? string.Empty));
 
     public void OnError(SpeechRecognizerError error) =>
-        completion.TrySetResult(error switch
+        _completion?.TrySetResult(error switch
         {
             SpeechRecognizerError.NoMatch or SpeechRecognizerError.SpeechTimeout => SpeechInputResult.NotUnderstood,
             SpeechRecognizerError.InsufficientPermissions => SpeechInputResult.PermissionDenied,

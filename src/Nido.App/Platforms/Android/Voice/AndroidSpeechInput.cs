@@ -37,9 +37,10 @@ public sealed class AndroidSpeechInput : ISpeechInput
 
         var completion = new TaskCompletionSource<SpeechInputResult>(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        // El listener vive hasta después de destruir el reconocedor: Android puede llamarlo
-        // mientras se cancela, y una llamada a un objeto ya liberado cierra la app.
-        using var listener = new SpeechListener(completion, progress);
+        // El oyente no se libera con Dispose: Android puede llamarlo después de cancelar el
+        // reconocedor, y una llamada a un objeto ya liberado cerraba la app. Al terminar se
+        // desconecta (Detach) y el recolector lo libera cuando Java lo suelte.
+        var listener = new SpeechListener(completion, progress);
         SpeechRecognizer? recognizer = null;
 
         try
@@ -58,6 +59,7 @@ public sealed class AndroidSpeechInput : ISpeechInput
         finally
         {
             // También si StartListening falló: el reconocedor ya creado se libera igual.
+            listener.Detach();
             if (recognizer is { } created)
             {
                 await MainThread.InvokeOnMainThreadAsync(() => Release(created));
